@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RAIN · calma en medio del impulso</title>
+    <meta
+      name="description"
+      content="Sesiones guiadas con la técnica RAIN para acompañar los impulsos de comida, tabaco, alcohol, marihuana y apego. Tus datos, en tu remoteStorage."
+    />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#007aff" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="RAIN" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <script>
+      // Tema y modo sin color antes de pintar, para que no parpadee.
+      ;(function () {
+        try {
+          var g = localStorage.getItem('rain:tema')
+          var o = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          document.documentElement.setAttribute('data-theme', g || o)
+          if (localStorage.getItem('rain:sin-color') === '1') {
+            document.documentElement.setAttribute('data-sin-color', '1')
+          }
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light')
+        }
+      })()
+    </script>
+    <style>
+      :root {
+        --carga-fondo: #f5f5f7;
+        --carga-texto: #1d1d1f;
+        --carga-acento: #007aff;
+        --carga-velo: rgba(0, 122, 255, 0.14);
+      }
+      :root[data-theme='dark'] {
+        --carga-fondo: #1c1c1e;
+        --carga-texto: #f5f5f7;
+        --carga-acento: #0a84ff;
+        --carga-velo: rgba(10, 132, 255, 0.2);
+      }
+      :root[data-sin-color='1'] {
+        --carga-acento: #636366;
+        --carga-velo: rgba(99, 99, 102, 0.16);
+      }
+      html,
+      body {
+        margin: 0;
+      }
+      .carga {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-items: center;
+        background: var(--carga-fondo);
+        color: var(--carga-texto);
+        font-family: 'Cuprum', ui-sans-serif, system-ui, -apple-system, sans-serif;
+      }
+      .carga-centro {
+        display: grid;
+        justify-items: center;
+        gap: 1.1rem;
+      }
+      .carga-anillo {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 116px;
+        height: 116px;
+      }
+      .carga-anillo::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: var(--carga-velo);
+        animation: carga-respira 4s ease-in-out infinite;
+      }
+      .carga-anillo img {
+        position: relative;
+        width: 64px;
+        height: 64px;
+        border-radius: 14px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+      }
+      .carga-texto {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+      }
+      .carga-sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+      @keyframes carga-respira {
+        0%,
+        100% {
+          transform: scale(0.82);
+          opacity: 0.7;
+        }
+        50% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .carga-anillo::before {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div class="carga" role="status" aria-live="polite">
+        <span class="carga-sr">Cargando RAIN…</span>
+        <div class="carga-centro" aria-hidden="true">
+          <div class="carga-anillo">
+            <img src="/icono-192.png" width="64" height="64" alt="" decoding="async" />
+          </div>
+          <p class="carga-texto">RAIN</p>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

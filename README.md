@@ -1,0 +1,93 @@
+# RAIN
+
+PWA de calma y autocuidado para acompañar los impulsos de **comida, tabaco, alcohol, marihuana y apego a personas**. Guía sesiones con la técnica **RAIN** (Reconocer, Permitir, Investigar, Nutrir) y guarda tus datos en **tu propio remoteStorage**.
+
+- **Sin servidor propio, sin cuentas de la app, sin anuncios y sin analíticas.**
+- Instalable como aplicación (PWA) y funciona sin conexión: las sesiones se guardan en el dispositivo y se suben solas cuando vuelve la red.
+- Interfaz en español e inglés, tema claro y oscuro, y modo sin color.
+
+> Esta app es una herramienta de autocuidado y no sustituye la atención médica o psicológica. Si estás en peligro o necesitas ayuda urgente, llama al 112 en España (o a los servicios de emergencia de tu país).
+
+## Qué incluye
+
+- **Sesión guiada RAIN** en cuatro pasos, con preguntas distintas para cada impulso (comida, tabaco, alcohol, marihuana y apego).
+- **Intensidad antes y después** de cada sesión para ver si el impulso baja.
+- **Borrador automático**: si cierras la app a medias, al volver puedes continuar.
+- **Pausa de respiración** de 60 segundos (4 s inhalar, 2 s mantener, 6 s exhalar), también disponible dentro del paso «Permitir».
+- **Historial** con filtro por área, detalle de cada paso y borrado en dos pasos.
+- **Guía RAIN** con los cuatro pasos, una ficha por impulso y notas de cuidado (incluida una advertencia sobre la abstinencia de alcohol y recursos de ayuda).
+- **Ajustes**: idioma, conexión a remoteStorage, sincronización, recarga completa del almacén y descarga de una copia local en JSON.
+
+## Datos: tu remoteStorage
+
+La app pide el permiso mínimo `rain:rw` sobre tu almacén y escribe **un documento por sesión**:
+
+```text
+rain/registros/<id>.json
+```
+
+```json
+{
+  "v": 1,
+  "id": "6f1c…",
+  "inicio": "2026-12-27T10:00:00.000Z",
+  "adiccion": "tabaco",
+  "intensidadAntes": 7,
+  "intensidadDespues": 3,
+  "pasos": { "r": "…", "a": "…", "i": "…", "n": "…" },
+  "plan": "Beber un vaso de agua",
+  "duracionSeg": 180,
+  "creado": "2026-12-27T10:03:00.000Z"
+}
+```
+
+- La conexión usa **WebFinger** (`usuario@servidor` → `rel: remotestorage`) y **OAuth con `response_type=code` + PKCE S256**; nunca el flujo implícito. El token y la lista de cuentas viven en `localStorage`; la copia local y la cola de subida, en IndexedDB.
+- Al leer se lista la carpeta y solo se descargan los documentos cuyo **ETag** ha cambiado. Los guardados que responden `304 Not Modified` cuentan como éxito.
+- Si no hay red al guardar, la sesión queda local y **pendiente**; al volver la conexión (o al pulsar «Sincronizar con mi remoteStorage») se sube. Los borrados fallidos también se reintentan.
+- «Recargar todo del almacén» descarta la caché local no pendiente y vuelve a bajar las sesiones.
+- Funciona con cualquier servidor remoteStorage (incluido [RemoteMongo](https://github.com/HermenegildoFoofur/RemoteMongo) autoalojado). El servidor debe ir por HTTPS.
+
+## Desarrollo
+
+```bash
+npm install
+npm run dev       # Vite en local
+npm test          # pruebas de PKCE, sincronización y claves de idioma
+npm run build     # compila a dist/ (incluye 404.html para rutas limpias)
+```
+
+- **Vue 3** empaquetado con Vite, **Vue Router** con rutas limpias (sin `#`), **vue-i18n**, **Tailwind CSS 4** con los tokens y fuentes de la casa (Cuprum y Rajdhani, servidas localmente) y **Font Awesome 6** instalado en el paquete.
+- La app se monta siempre antes de canjear el permiso OAuth; si el intercambio falla o tarda, la pantalla sigue respondiendo y muestra el error.
+- Los iconos son propios: los SVG de origen están en `scripts/iconos/` y los PNG/ICO de `public/` se generan a partir de ellos.
+- Para añadir un idioma: crea `src/idiomas/<código>.js` con `{ idioma, nombre, mensajes }`. El selector de Ajustes y la detección del navegador lo recogen solos; `es` es el idioma de reserva.
+
+## Publicación en GitHub Pages
+
+El workflow `.github/workflows/deploy.yml` ejecuta las pruebas y el build en cada push a `main` y publica `dist/` en Pages. Para un proyecto normal la app vive en `https://<usuario>.github.io/rain/`; con dominio propio se define la variable del repositorio `BASE_PATH=/`.
+
+```bash
+gh api -X POST repos/<owner>/rain/pages -f build_type=workflow
+```
+
+La primera vez hay que activar Pages con `build_type=workflow`. `dist/404.html` es una copia de `index.html` para que recargar en `/rain/historial` o abrir un enlace directo pinte la app.
+
+## Estructura
+
+```text
+index.html              carga, tema antes de pintar y pantalla de espera
+src/main.js             arranque, retorno OAuth y registro del service worker
+src/App.vue             cabecera, menú, tema, i18n y avisos de conexión
+src/rs.js               descubrimiento, PKCE, cuentas y operaciones remoteStorage
+src/almacenLocal.js     IndexedDB (con reserva en localStorage/memoria)
+src/sesiones.js         estado, sincronización, cola de subida y borrados
+src/adicciones.js       áreas y pasos
+src/idiomas/            textos es/en
+src/vistas/             Inicio, Sesión, Pausa, Historial, Guía, Ajustes, Conectar, Acerca
+src/componentes/        PausaRespiracion
+public/                 manifiesto, service worker, iconos y capturas de atajos
+tests/                  node --test (sin navegador)
+```
+
+## Licencia
+
+AGPL-3.0-or-later. Software libre de verdad: si publicas una versión modificada, comparte también el código.
