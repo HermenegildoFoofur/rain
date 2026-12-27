@@ -75,6 +75,9 @@ test('existen las claves dinámicas (áreas, pasos, preguntas, errores)', () => 
     dinamicas.push(`error.${c}`)
   }
   dinamicas.push('guia.alcohol.aviso', 'guia.apego.aviso', 'guia.empezarArea')
+  for (const p of ['gratis', 'openrouter', 'groq', 'gemini']) {
+    dinamicas.push(`ajustes.prov.${p}`)
+  }
   for (const c of ['config', 'clave', 'limite', 'limiteGratis', 'modelos', 'tiempo', 'red', 'servidor', 'formato', 'vacio']) {
     dinamicas.push(`ia.error.${c}`)
   }

@@ -109,6 +109,15 @@ test('configLimpia conserva el contexto y analizarSesion lo respeta', async () =
   assert.equal(configLimpia({}).contexto, true)
   assert.equal(configLimpia({ contexto: false }).contexto, false)
   assert.equal(configLimpia({ contexto: true }).contexto, true)
+  assert.equal(configLimpia({}).proveedor, 'gratis')
+  assert.equal(configLimpia({ proveedor: 'openrouter', baseUrl: 'https://otra.example/v1' }).baseUrl, 'https://openrouter.ai/api/v1')
+  const legacy = configLimpia({ proveedor: 'openai', baseUrl: 'https://opencode.ai/inference/go/openai/v1', modelo: 'x', clave: 'sk-vieja' })
+  assert.equal(legacy.proveedor, 'gratis')
+  assert.equal(legacy.clave, '')
+  assert.equal(legacy.baseUrl, POLLINATIONS_URL)
+  assert.equal(configLimpia({ proveedor: 'openai', baseUrl: 'https://openrouter.ai/api/v1', modelo: 'm', clave: 'k' }).proveedor, 'openrouter')
+  assert.equal(configLimpia({ proveedor: 'openai', baseUrl: 'https://api.groq.com/openai/v1', modelo: 'm', clave: 'k' }).proveedor, 'groq')
+  assert.equal(configLimpia({ proveedor: 'openai', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', modelo: 'm', clave: 'k' }).proveedor, 'gemini')
 
   let body = null
   globalThis.fetch = async (url, opciones) => {
@@ -146,10 +155,10 @@ test('analizarSesion con proveedor OpenAI-compatible envía la clave en Bearer y
     llamada = { url, opciones, body: JSON.parse(opciones.body) }
     return new Response(JSON.stringify({ choices: [{ message: { content: 'Consejo con clave' } }] }), { status: 200 })
   }
-  const cfg = { proveedor: 'openai', baseUrl: 'https://api.ejemplo.org/v1/', modelo: 'modelo-x', clave: 'sk-prueba' }
+  const cfg = { proveedor: 'openrouter', modelo: 'modelo-x', clave: 'sk-prueba' }
   assert.equal(iaLista(cfg), true)
   const res = await analizarSesion(SESION, cfg, 'es')
-  assert.equal(llamada.url, 'https://api.ejemplo.org/v1/chat/completions')
+  assert.equal(llamada.url, 'https://openrouter.ai/api/v1/chat/completions')
   assert.equal(llamada.body.model, 'modelo-x')
   assert.equal(llamada.opciones.headers.Authorization, 'Bearer sk-prueba')
   assert.equal(res.texto, 'Consejo con clave')
@@ -203,14 +212,15 @@ test('listarModelos consulta /models con la clave, deduplica y ordena', async ()
     cabeceras = opciones.headers
     return new Response(JSON.stringify({ data: [{ id: 'zeta' }, { id: 'alpha' }, { id: 'alpha' }, {}] }), { status: 200 })
   }
-  const cfg = { proveedor: 'openai', baseUrl: 'https://api.ejemplo.org/v1/', modelo: 'x', clave: 'clave-1' }
+  const cfg = { proveedor: 'openrouter', modelo: 'x', clave: 'clave-1' }
   const lista = await listarModelos(cfg)
-  assert.equal(url, 'https://api.ejemplo.org/v1/models')
+  assert.equal(url, 'https://openrouter.ai/api/v1/models')
   assert.equal(cabeceras.Authorization, 'Bearer clave-1')
   assert.deepEqual(lista, ['alpha', 'zeta'])
 
-  await listarModelos({ ...cfg, baseUrl: 'https://api.ejemplo.org/v1/chat/completions' })
-  assert.equal(url, 'https://api.ejemplo.org/v1/models')
+  await listarModelos({ proveedor: 'groq', modelo: 'x', clave: 'clave-2' })
+  assert.equal(url, 'https://api.groq.com/openai/v1/models')
+  assert.equal(cabeceras.Authorization, 'Bearer clave-2')
 
   globalThis.fetch = async () => new Response('{}', { status: 401 })
   await assert.rejects(() => listarModelos(cfg), /clave/)
@@ -233,11 +243,11 @@ test('probarConexionIA prueba el proveedor y reintenta sin parámetros opcionale
     }
     return new Response(JSON.stringify({ model: 'modelo-x', choices: [{ message: { content: 'Conexión correcta' } }] }), { status: 200 })
   }
-  const cfg = { proveedor: 'openai', baseUrl: 'https://api.ejemplo.org/v1', modelo: 'modelo-x', clave: 'clave-1' }
+  const cfg = { proveedor: 'openrouter', modelo: 'modelo-x', clave: 'clave-1' }
   const res = await probarConexionIA(cfg, 'es')
   assert.equal(res.texto, 'Conexión correcta')
   assert.equal(llamadas.length, 2)
-  assert.equal(llamadas[0].url, 'https://api.ejemplo.org/v1/chat/completions')
+  assert.equal(llamadas[0].url, 'https://openrouter.ai/api/v1/chat/completions')
   assert.equal(llamadas[0].auth, 'Bearer clave-1')
   assert.equal(llamadas[0].body.max_tokens, 120)
   assert.equal(llamadas[1].body.max_tokens, undefined)
@@ -286,11 +296,12 @@ test('guardarAjustesIA guarda la clave en este dispositivo y en rain/ia.json del
     }
     throw new Error('petición inesperada ' + url)
   }
-  const res = await guardarAjustesIA({ proveedor: 'openai', baseUrl: 'https://api.ejemplo.org/v1', modelo: 'modelo-x', clave: 'sk-secreta', contexto: false })
+  const res = await guardarAjustesIA({ proveedor: 'openrouter', modelo: 'modelo-x', clave: 'sk-secreta', contexto: false })
   assert.equal(res.destino, 'remoto')
   assert.equal(urlPut, HREF + RUTA_IA)
   assert.equal(cuerpoPut.clave, 'sk-secreta')
-  assert.equal(cuerpoPut.proveedor, 'openai')
+  assert.equal(cuerpoPut.proveedor, 'openrouter')
+  assert.equal(cuerpoPut.baseUrl, 'https://openrouter.ai/api/v1')
   assert.equal(cuerpoPut.contexto, false)
   const local = JSON.parse(localStorage.getItem('rain:ia'))
   assert.equal(local.clave, 'sk-secreta')
@@ -305,7 +316,7 @@ test('si falla la subida queda pendiente y se reintenta al cargar; lo remoto man
   ia.estado = ''
   ia.codigoError = ''
   globalThis.fetch = async () => new Response('{}', { status: 500 })
-  const res = await guardarAjustesIA({ proveedor: 'openai', baseUrl: 'https://api.ejemplo.org/v1', modelo: 'modelo-x', clave: 'sk-local' })
+  const res = await guardarAjustesIA({ proveedor: 'openrouter', modelo: 'modelo-x', clave: 'sk-local' })
   assert.equal(res.destino, 'pendiente')
   assert.equal(ia.estado, 'pendiente')
   assert.equal(localStorage.getItem('rain:ia-pendiente'), '1')
@@ -329,10 +340,12 @@ test('si falla la subida queda pendiente y se reintenta al cargar; lo remoto man
   let leido = ''
   globalThis.fetch = async (url) => {
     leido = url
-    return new Response(JSON.stringify({ v: 1, proveedor: 'openai', baseUrl: 'https://otro.ejemplo/v1', modelo: 'remoto-1', clave: 'sk-remota' }), { status: 200 })
+    return new Response(JSON.stringify({ v: 1, proveedor: 'groq', modelo: 'remoto-1', clave: 'sk-remota' }), { status: 200 })
   }
   await cargarAjustesIA({ forzar: true })
   assert.equal(leido, HREF + RUTA_IA)
+  assert.equal(ia.proveedor, 'groq')
+  assert.equal(ia.baseUrl, 'https://api.groq.com/openai/v1')
   assert.equal(ia.clave, 'sk-remota')
   assert.equal(ia.modelo, 'remoto-1')
   assert.equal(JSON.parse(localStorage.getItem('rain:ia')).clave, 'sk-remota')

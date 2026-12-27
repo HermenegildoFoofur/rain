@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { IDIOMAS, idioma, cambiarIdioma } from '../i18n.js'
 import { estado, sincronizar, desconectar } from '../sesiones.js'
 import { urlServidor, almacenActivo } from '../rs.js'
-import { ia, cargarAjustesIA, guardarAjustesIA, listarModelos, codigoIA, probarConexionIA, segundosEspera } from '../ia.js'
+import { ia, PROVEEDORES, cargarAjustesIA, guardarAjustesIA, listarModelos, codigoIA, probarConexionIA, segundosEspera } from '../ia.js'
 import { formatearFecha, formatearDia } from '../fechas.js'
 
 const { t, locale } = useI18n()
@@ -48,12 +48,11 @@ function cambiarProveedor() {
   tocar()
   modelos.value = []
   errorModelos.value = ''
-}
-
-function cambiarBase() {
-  tocar()
-  modelos.value = []
-  errorModelos.value = ''
+  const preset = PROVEEDORES.find((p) => p.id === ia.proveedor) || PROVEEDORES[0]
+  ia.proveedor = preset.id
+  ia.baseUrl = preset.baseUrl
+  ia.modelo = preset.sinClave ? 'openai' : ''
+  ia.clave = ''
 }
 
 async function cargarModelos() {
@@ -251,9 +250,11 @@ onBeforeUnmount(() => {
       <div class="mt-4">
         <label for="ia-proveedor" class="etiqueta">{{ $t('ajustes.iaProveedor') }}</label>
         <select id="ia-proveedor" v-model="ia.proveedor" class="campo max-w-md" @change="cambiarProveedor">
-          <option value="gratis">{{ $t('ajustes.iaGratis') }}</option>
-          <option value="openai">{{ $t('ajustes.iaOpenAI') }}</option>
+          <option v-for="p in PROVEEDORES" :key="p.id" :value="p.id">{{ $t('ajustes.prov.' + p.id) }}</option>
         </select>
+        <p v-if="ia.proveedor !== 'gratis'" class="mt-1 text-xs leading-relaxed text-tenue">
+          {{ $t('ajustes.iaEndpoint', { url: ia.baseUrl }) }}
+        </p>
       </div>
 
       <p v-if="ia.proveedor === 'gratis'" class="mt-2 text-xs leading-relaxed text-tenue">{{ $t('ajustes.iaGratisAviso') }}</p>
@@ -272,21 +273,7 @@ onBeforeUnmount(() => {
         </span>
       </label>
 
-      <div v-if="ia.proveedor === 'openai'" class="pila mt-4">
-        <div>
-          <label for="ia-base" class="etiqueta">{{ $t('ajustes.iaBaseUrl') }}</label>
-          <input
-            id="ia-base"
-            v-model.trim="ia.baseUrl"
-            type="url"
-            class="campo"
-            placeholder="https://api.openai.com/v1"
-            autocomplete="off"
-            spellcheck="false"
-            @input="cambiarBase"
-          />
-          <p class="mt-1 text-xs leading-relaxed text-tenue">{{ $t('ajustes.iaBaseAyuda') }}</p>
-        </div>
+      <div v-if="ia.proveedor !== 'gratis'" class="pila mt-4">
         <div>
           <label for="ia-modelo" class="etiqueta">{{ $t('ajustes.iaModelo') }}</label>
           <div class="flex flex-wrap items-end gap-2">
@@ -296,7 +283,7 @@ onBeforeUnmount(() => {
               list="ia-modelos-lista"
               type="text"
               class="campo min-w-0 flex-1"
-              placeholder="gpt-4o-mini"
+              :placeholder="$t('ajustes.iaModeloPlaceholder')"
               autocomplete="off"
               spellcheck="false"
               @input="tocar"

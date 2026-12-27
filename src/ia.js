@@ -12,12 +12,20 @@ export const RUTA_IA = 'rain/ia.json'
 export const POLLINATIONS_URL = 'https://text.pollinations.ai/openai'
 export const ESPERA_GRATIS_SEG = 45
 
-const BASE_POR_DEFECTO = 'https://api.openai.com/v1'
-const MODELO_POR_DEFECTO = 'gpt-4o-mini'
+const MODELO_POR_DEFECTO = 'openai'
+
+// Solo proveedores comprobados con CORS para POST /chat/completions. El
+// gratuito sin clave va primero; el resto usan clave gratuita.
+export const PROVEEDORES = [
+  { id: 'gratis', baseUrl: POLLINATIONS_URL, sinClave: true },
+  { id: 'openrouter', baseUrl: 'https://openrouter.ai/api/v1', sinClave: false },
+  { id: 'groq', baseUrl: 'https://api.groq.com/openai/v1', sinClave: false },
+  { id: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', sinClave: false },
+]
 
 export const ia = reactive({
-  proveedor: 'gratis', // 'gratis' | 'openai'
-  baseUrl: BASE_POR_DEFECTO,
+  proveedor: 'gratis', // 'gratis' | 'openrouter' | 'groq' | 'gemini'
+  baseUrl: POLLINATIONS_URL,
   modelo: MODELO_POR_DEFECTO,
   clave: '',
   contexto: true,
@@ -28,12 +36,26 @@ export const ia = reactive({
 })
 
 export function configLimpia(c = {}) {
-  const proveedor = c && c.proveedor === 'openai' ? 'openai' : 'gratis'
-  const baseUrl = c && typeof c.baseUrl === 'string' && c.baseUrl.trim() ? c.baseUrl.trim() : BASE_POR_DEFECTO
-  const modelo = c && typeof c.modelo === 'string' && c.modelo.trim() ? c.modelo.trim() : MODELO_POR_DEFECTO
-  const clave = c && typeof c.clave === 'string' ? c.clave.trim() : ''
   const contexto = !(c && c.contexto === false)
-  return { v: 1, proveedor, baseUrl, modelo, clave, contexto }
+  let proveedor = c && typeof c.proveedor === 'string' ? c.proveedor : 'gratis'
+  const baseVieja = c && typeof c.baseUrl === 'string' ? c.baseUrl : ''
+  // Migración de la configuración anterior de URL libre: si era uno de los
+  // proveedores permitidos se conserva; si no (por ejemplo OpenCode Go, sin
+  // CORS para chat), se vuelve al gratuito para no fallar en silencio.
+  if (proveedor === 'openai') {
+    if (/openrouter\.ai/i.test(baseVieja)) proveedor = 'openrouter'
+    else if (/api\.groq\.com/i.test(baseVieja)) proveedor = 'groq'
+    else if (/generativelanguage\.googleapis\.com/i.test(baseVieja)) proveedor = 'gemini'
+    else proveedor = 'gratis'
+  }
+  if (!PROVEEDORES.some((p) => p.id === proveedor)) proveedor = 'gratis'
+  const preset = PROVEEDORES.find((p) => p.id === proveedor)
+  const clave = c && typeof c.clave === 'string' ? c.clave.trim() : ''
+  const modelo = c && typeof c.modelo === 'string' ? c.modelo.trim() : ''
+  if (preset.sinClave) {
+    return { v: 1, proveedor: 'gratis', baseUrl: preset.baseUrl, modelo: MODELO_POR_DEFECTO, clave: '', contexto }
+  }
+  return { v: 1, proveedor: preset.id, baseUrl: preset.baseUrl, modelo, clave, contexto }
 }
 
 export function configActual() {
@@ -179,7 +201,8 @@ export async function guardarAjustesIA(config) {
 
 export function iaLista(c = ia) {
   if (c.proveedor === 'gratis') return true
-  return Boolean(String(c.clave || '').trim() && String(c.baseUrl || '').trim() && String(c.modelo || '').trim())
+  const permitido = PROVEEDORES.some((p) => p.id === c.proveedor && !p.sinClave)
+  return Boolean(permitido && String(c.clave || '').trim() && String(c.modelo || '').trim())
 }
 
 const NOMBRES_AREA = {
@@ -423,7 +446,7 @@ async function llamarChat(c, messages, maxTokens = 800, timeoutMs = 60000) {
 
 export async function analizarSesion(sesion, config, idioma = 'es', contexto = []) {
   const c = configLimpia(config)
-  if (c.proveedor === 'openai' && (!c.clave || !c.baseUrl || !c.modelo)) throw fallo('config')
+  if (c.proveedor !== 'gratis' && (!c.clave || !c.modelo)) throw fallo('config')
 
   const esGratis = c.proveedor === 'gratis'
   if (esGratis && segundosEspera() > 0) throw fallo('limite')
@@ -448,7 +471,7 @@ export async function analizarSesion(sesion, config, idioma = 'es', contexto = [
 // el análisis real, sin gastar un análisis completo.
 export async function probarConexionIA(config, idioma = 'es') {
   const c = configLimpia(config)
-  if (c.proveedor === 'openai' && (!c.clave || !c.baseUrl || !c.modelo)) throw fallo('config')
+  if (c.proveedor !== 'gratis' && (!c.clave || !c.modelo)) throw fallo('config')
   const esGratis = c.proveedor === 'gratis'
   if (esGratis && segundosEspera() > 0) throw fallo('limite')
   const es = idioma !== 'en'
