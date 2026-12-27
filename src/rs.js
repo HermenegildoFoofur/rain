@@ -270,19 +270,29 @@ export async function procesarRetorno() {
       const partes = String(data.scope).split(/\s+/).filter(Boolean)
       if (partes.some((s) => !/^rain:(r|rw)$/.test(s))) throw new Error('permiso')
     }
-    guardarAlmacen({
-      usuario: pend.usuario,
-      host: pend.host,
-      direccion: pend.dir,
-      href: pend.href,
-      auth: pend.auth,
-      token: data.access_token,
-      rs_user: rsUser || data.rs_user || null,
-      creado: new Date().toISOString(),
-    })
-    try {
-      localStorage.removeItem(PENDIENTE)
-    } catch (e) { /* nada */ }
+    if (data.access_token) {
+      const cuenta = {
+        usuario: pend.usuario,
+        host: pend.host,
+        direccion: pend.dir,
+        href: pend.href,
+        auth: pend.auth,
+        token: data.access_token,
+        rs_user: rsUser || data.rs_user || null,
+        creado: new Date().toISOString(),
+      }
+      guardarAlmacen(cuenta)
+      try {
+        localStorage.removeItem(PENDIENTE)
+      } catch (e) { /* nada */ }
+      const prueba = await probarAlmacen(cuenta)
+      if (!prueba.ok) {
+        desconectarActivo()
+        throw new Error('servidor')
+      }
+    } else {
+      throw new Error('permiso')
+    }
     return { ok: true }
   } catch (e) {
     auth.codigoError = codigoValido(e)
@@ -304,6 +314,17 @@ function rutaDe(id) {
 export function estadoDeError(r) {
   if (r.status === 401 || r.status === 403) return new Error('permiso')
   return new Error('servidor')
+}
+
+// Comprueba que el almacén responde de verdad tras conceder el permiso.
+export async function probarAlmacen(almacen) {
+  try {
+    const r = await pedir(almacen.href + SUB, { headers: cabeceras(almacen, { Accept: 'application/ld+json' }) }, 12000)
+    if (r.ok || r.status === 404) return { ok: true }
+    return { ok: false }
+  } catch (e) {
+    return { ok: false }
+  }
 }
 
 // Devuelve { id: etag }. Un 404 en la carpeta es un almacén vacío, no un fallo.

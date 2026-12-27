@@ -18,9 +18,12 @@ function pagina404() {
   }
 }
 
-// En GitHub Pages de proyecto la app vive en /<repo>/. Con dominio propio se
-// compila con BASE_PATH=/ .
+// En GitHub Actions, GITHUB_REPOSITORY es OWNER/repo: la app se compila en
+// /<repo>/ sin tocar nada. Con dominio propio se define la variable BASE_PATH=/.
+// En local, npm run build sin variables compila para la raíz.
+const repo = process.env.GITHUB_REPOSITORY?.split('/')[1]
+
 export default defineConfig({
-  base: process.env.BASE_PATH || '/rain/',
+  base: process.env.BASE_PATH || (repo ? `/${repo}/` : '/'),
   plugins: [vue(), tailwindcss(), pagina404()],
 })

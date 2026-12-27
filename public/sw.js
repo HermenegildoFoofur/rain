@@ -1,19 +1,17 @@
 // Service worker de RAIN: app shell offline y carga rápida.
 // No toca otras origins (remoteStorage) ni peticiones que no sean GET.
-const VERSION = 'rain-v1'
+const VERSION = 'rain-v2'
 const BASE = new URL('./', self.registration.scope).pathname // '/rain/' o '/'
 const SHELL = [
   BASE,
   BASE + 'index.html',
   BASE + 'manifest.webmanifest',
+  BASE + 'favicon.ico',
+  BASE + 'favicon.svg',
   BASE + 'icono-192.png',
   BASE + 'icono-512.png',
   BASE + 'icono-512-maskable.png',
   BASE + 'apple-touch-icon.png',
-  BASE + 'favicon.svg',
-  BASE + 'shortcut-sesion.png',
-  BASE + 'shortcut-pausa.png',
-  BASE + 'shortcut-historial.png',
 ]
 
 function absoluta(ruta) {
@@ -27,6 +25,21 @@ function absoluta(ruta) {
 async function precache() {
   const cache = await caches.open(VERSION)
   await Promise.allSettled(SHELL.map((u) => cache.add(absoluta(u))))
+
+  // Iconos y atajos declarados en el manifiesto (incluidos los maskable).
+  try {
+    const mRes = await fetch(BASE + 'manifest.webmanifest', { cache: 'no-store' })
+    if (mRes.ok) {
+      const manUrl = absoluta(BASE + 'manifest.webmanifest')
+      await cache.put(manUrl, mRes.clone())
+      const man = await mRes.json()
+      const iconos = new Set()
+      for (const i of man.icons || []) if (i && i.src) iconos.add(new URL(i.src, manUrl).href)
+      for (const s of man.shortcuts || []) for (const i of s.icons || []) if (i && i.src) iconos.add(new URL(i.src, manUrl).href)
+      await Promise.allSettled([...iconos].map((u) => cache.add(u)))
+    }
+  } catch (e) { /* sin red: se queda lo que haya */ }
+
   // Los assets de Vite llevan hash: se sacan del index y se guardan para offline.
   try {
     const res = await fetch(BASE + 'index.html', { cache: 'no-store' })
@@ -86,7 +99,7 @@ self.addEventListener('fetch', (event) => {
         const res = await fetch(req)
         if (res && res.ok) {
           const cache = await caches.open(VERSION)
-          cache.put(absoluta(BASE + 'index.html'), res.clone())
+          await cache.put(absoluta(BASE + 'index.html'), res.clone())
           return res
         }
         return res
@@ -106,7 +119,7 @@ self.addEventListener('fetch', (event) => {
     if (cached) return cached
     try {
       const res = await fetch(req)
-      if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone())
+      if (res && (res.ok || res.type === 'opaque')) await cache.put(req, res.clone())
       return res
     } catch (e) {
       return cached || Response.error()

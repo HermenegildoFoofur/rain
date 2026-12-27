@@ -72,6 +72,10 @@ test('procesarRetorno canjea el código, guarda la cuenta activa y limpia la URL
   }
   let cuerpoCanje = null
   globalThis.fetch = async (url, opciones) => {
+    if (url === 'https://rs.ejemplo.org/storage/prueba/rain/registros/') {
+      assert.equal(opciones.headers.Authorization, 'Bearer token-abc')
+      return new Response(JSON.stringify({ error: 'no existe' }), { status: 404 })
+    }
     assert.equal(url, 'https://rs.ejemplo.org/oauth/token')
     assert.equal(opciones.method, 'POST')
     cuerpoCanje = new URLSearchParams(opciones.body)
