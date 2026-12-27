@@ -15,7 +15,7 @@ PWA de calma y autocuidado para acompañar los impulsos de **comida, tabaco, alc
 - **Cada sesión tiene su propia URL** (`/sesion/<id>`): las sesiones recientes del inicio son pinchables y se pueden compartir con un enlace.
 - **Borrador automático**: si cierras la app a medias, al volver puedes continuar.
 - **Pausa de respiración** de 60 segundos (4 s inhalar, 2 s mantener, 6 s exhalar), también disponible dentro del paso «Permitir».
-- **Historial** con filtro por área, detalle de cada paso y borrado en dos pasos.
+- **Historial** con filtro por área: cada tarjeta es pinchable y abre la sesión en su propia URL (`/sesion/<id>`), con borrado en dos pasos.
 - **Análisis opcional con IA** desde el detalle de una sesión (también enlazado desde el inicio): un consejo breve que se guarda en la propia sesión y en tu remoteStorage. En Ajustes puedes usar la opción gratuita sin clave (Pollinations) o configurar una API compatible con OpenAI con tu URL, modelo y clave, y decidir si quieres darle como contexto hasta 5 análisis anteriores.
 - **Guía RAIN** con los cuatro pasos, una ficha por impulso y notas de cuidado (incluida una advertencia sobre la abstinencia de alcohol y recursos de ayuda).
 - **Ajustes**: idioma, conexión a remoteStorage, sincronización, recarga completa del almacén, análisis con IA y descarga de una copia local en JSON.

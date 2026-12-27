@@ -232,19 +232,25 @@ export async function guardarSesion(doc) {
 // Guarda una sesión existente modificada (por ejemplo, al añadirle un consejo
 // de la IA). Mantiene la cola de pendientes si no hay conexión.
 export async function actualizarSesion(doc) {
-  if (!docValido(doc)) throw new Error('formato')
-  const previo = mapa.get(doc.id)
-  const registro = { id: doc.id, doc, etag: previo?.etag || null, pendiente: true, origen: previo?.origen || 'local', actualizado: Date.now() }
+  let plano
+  try {
+    plano = JSON.parse(JSON.stringify(doc))
+  } catch (e) {
+    throw new Error('formato')
+  }
+  if (!docValido(plano)) throw new Error('formato')
+  const previo = mapa.get(plano.id)
+  const registro = { id: plano.id, doc: plano, etag: previo?.etag || null, pendiente: true, origen: previo?.origen || 'local', actualizado: Date.now() }
   await local.guardarRegistro(registro)
-  mapa.set(doc.id, registro)
+  mapa.set(plano.id, registro)
   publicar()
   const almacen = actualizarCuenta()
   if (!almacen) return { destino: 'local' }
   try {
-    const etag = await rs.escribirRegistro(almacen, doc)
+    const etag = await rs.escribirRegistro(almacen, plano)
     const nuevo = { ...registro, pendiente: false, origen: 'remoto', etag: etag || registro.etag || null, actualizado: Date.now() }
     await local.guardarRegistro(nuevo)
-    mapa.set(doc.id, nuevo)
+    mapa.set(plano.id, nuevo)
     publicar()
     estado.ultimaSync = new Date().toISOString()
     return { destino: 'remoto' }

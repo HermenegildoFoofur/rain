@@ -190,6 +190,7 @@ export default {
     'historial.varias': '{n} sesiones',
     'historial.verDetalle': 'Ver detalle',
     'historial.ocultarDetalle': 'Ocultar detalle',
+    'historial.abrirSesion': 'Abrir la sesión de {area} del {fecha}',
     'historial.borrar': 'Borrar',
     'historial.borrarSesion': 'Borrar la sesión del {fecha}',
     'historial.confirmarBorrar': 'Pulsa otra vez para borrar',

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { reactive } from 'vue'
 
 class Memoria {
   constructor() {
@@ -157,7 +158,7 @@ test('desconectar conserva las sesiones marcadas para subir y no pierde nada', a
   await guardarSesion(doc('s3'))
   await sincronizar()
   assert.equal(estado.sesiones.length, 1)
-  const conConsejo = { ...doc('s3'), consejoIA: { texto: 'Descansa un poco', modelo: 'm', proveedor: 'gratis', fecha: '2026-12-27T13:00:00.000Z' } }
+  const conConsejo = reactive({ ...doc('s3'), consejoIA: { texto: 'Descansa un poco', modelo: 'm', proveedor: 'gratis', fecha: '2026-12-27T13:00:00.000Z' } })
   const rAct = await actualizarSesion(conConsejo)
   assert.equal(rAct.destino, 'remoto')
   assert.equal(remoto.get('s3').body.consejoIA.texto, 'Descansa un poco')

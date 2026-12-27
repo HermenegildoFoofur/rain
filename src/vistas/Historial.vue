@@ -2,14 +2,12 @@
 import { ref, computed, onBeforeUnmount } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ADICCIONES, PASOS, areaPorId } from '../adicciones.js'
+import { ADICCIONES, areaPorId } from '../adicciones.js'
 import { estado, borrarSesion, sincronizar, cargar } from '../sesiones.js'
 import { formatearFecha } from '../fechas.js'
-import AnalisisIA from '../componentes/AnalisisIA.vue'
 
 const { t, locale } = useI18n()
 const filtro = ref('todas')
-const abiertos = ref([])
 const confirmando = ref('')
 const aviso = ref('')
 let timerConfirmar = null
@@ -36,21 +34,6 @@ function textoCuenta(n) {
   return n === 1 ? t('historial.una') : t('historial.varias', { n })
 }
 
-function duracion(seg) {
-  const s = Number(seg) || 0
-  if (s < 60) return t('historial.segundos', { n: s })
-  return t('historial.minutos', { n: Math.round(s / 60) })
-}
-
-function pasosConTexto(s) {
-  return PASOS.filter((p) => s.pasos && String(s.pasos[p.id] || '').trim())
-}
-
-function alternarDetalle(id) {
-  if (abiertos.value.includes(id)) abiertos.value = abiertos.value.filter((x) => x !== id)
-  else abiertos.value = [...abiertos.value, id]
-}
-
 async function borrar(s) {
   if (confirmando.value !== s.id) {
     confirmando.value = s.id
@@ -64,7 +47,6 @@ async function borrar(s) {
   confirmando.value = ''
   aviso.value = ''
   const res = await borrarSesion(s.id)
-  abiertos.value = abiertos.value.filter((x) => x !== s.id)
   aviso.value = res.pendiente ? 'historial.errorBorrar' : 'historial.borrado'
   clearTimeout(timerAviso)
   timerAviso = setTimeout(() => {
@@ -136,41 +118,38 @@ onBeforeUnmount(() => {
 
     <ul v-else class="pila-ancha">
       <li v-for="s in filtradas" :key="s.id" class="rounded-caja border border-borde bg-superficie p-4 shadow-sm sm:p-5">
-        <div class="flex items-start gap-3">
-          <span class="icono-area inline-flex size-10 shrink-0 items-center justify-center rounded-xl">
-            <i :class="iconoArea(s.adiccion)" aria-hidden="true"></i>
-          </span>
-          <div class="min-w-0 flex-1">
-            <h2 class="text-base font-semibold">{{ nombreArea(s.adiccion) }}</h2>
-            <p class="text-sm text-tenue">{{ fecha(s.inicio) }}</p>
+        <RouterLink
+          :to="'/sesion/' + s.id"
+          class="group block rounded-lg"
+          :aria-label="$t('historial.abrirSesion', { area: nombreArea(s.adiccion), fecha: fecha(s.inicio) })"
+        >
+          <div class="flex items-start gap-3">
+            <span class="icono-area inline-flex size-10 shrink-0 items-center justify-center rounded-xl">
+              <i :class="iconoArea(s.adiccion)" aria-hidden="true"></i>
+            </span>
+            <div class="min-w-0 flex-1">
+              <h2 class="text-base font-semibold group-hover:text-acento">{{ nombreArea(s.adiccion) }}</h2>
+              <p class="text-sm text-tenue">{{ fecha(s.inicio) }}</p>
+            </div>
+            <i class="fa-solid fa-chevron-right mt-1 text-xs text-tenue transition group-hover:text-acento" aria-hidden="true"></i>
           </div>
-        </div>
 
-        <div class="mt-3 flex flex-wrap items-center gap-2">
-          <span class="pastilla">
-            {{ $t('historial.antes') }} <span class="font-mono font-semibold text-texto">{{ s.intensidadAntes }}</span>
-          </span>
-          <i class="fa-solid fa-arrow-right text-xs text-tenue" aria-hidden="true"></i>
-          <span class="pastilla" :class="s.intensidadDespues < s.intensidadAntes ? 'pastilla-bien' : ''">
-            {{ $t('historial.despues') }} <span class="font-mono font-semibold text-texto">{{ s.intensidadDespues }}</span>
-          </span>
-          <span v-if="estado.pendientes.includes(s.id)" class="pastilla">
-            <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i>
-            {{ $t('historial.pendiente') }}
-          </span>
-        </div>
+          <div class="mt-3 flex flex-wrap items-center gap-2">
+            <span class="pastilla">
+              {{ $t('historial.antes') }} <span class="font-mono font-semibold text-texto">{{ s.intensidadAntes }}</span>
+            </span>
+            <i class="fa-solid fa-arrow-right text-xs text-tenue" aria-hidden="true"></i>
+            <span class="pastilla" :class="s.intensidadDespues < s.intensidadAntes ? 'pastilla-bien' : ''">
+              {{ $t('historial.despues') }} <span class="font-mono font-semibold text-texto">{{ s.intensidadDespues }}</span>
+            </span>
+            <span v-if="estado.pendientes.includes(s.id)" class="pastilla">
+              <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i>
+              {{ $t('historial.pendiente') }}
+            </span>
+          </div>
+        </RouterLink>
 
-        <div class="mt-3 flex flex-wrap gap-3">
-          <button
-            type="button"
-            class="boton-suave px-3 py-1.5 text-xs"
-            :aria-expanded="abiertos.includes(s.id)"
-            :aria-controls="'detalle-' + s.id"
-            @click="alternarDetalle(s.id)"
-          >
-            <i class="fa-solid" :class="abiertos.includes(s.id) ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i>
-            {{ abiertos.includes(s.id) ? $t('historial.ocultarDetalle') : $t('historial.verDetalle') }}
-          </button>
+        <div class="mt-3 flex justify-end border-t border-borde/70 pt-3">
           <button
             type="button"
             class="boton-peligro px-3 py-1.5 text-xs"
@@ -180,25 +159,6 @@ onBeforeUnmount(() => {
             <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
             {{ confirmando === s.id ? $t('historial.confirmarBorrar') : $t('historial.borrar') }}
           </button>
-        </div>
-
-        <div v-if="abiertos.includes(s.id)" :id="'detalle-' + s.id" class="mt-4 border-t border-borde/70 pt-4">
-          <template v-if="pasosConTexto(s).length">
-            <div class="pila-ancha">
-              <div v-for="p in pasosConTexto(s)" :key="p.id">
-                <h3 class="text-sm font-semibold">{{ p.id.toUpperCase() }} · {{ $t('paso.' + p.id + '.nombre') }}</h3>
-                <p class="mt-1 whitespace-pre-line text-sm">{{ s.pasos[p.id] }}</p>
-              </div>
-              <div v-if="s.plan">
-                <h3 class="text-sm font-semibold">{{ $t('historial.plan') }}</h3>
-                <p class="mt-1 whitespace-pre-line text-sm">{{ s.plan }}</p>
-              </div>
-              <p v-if="s.duracionSeg > 0" class="text-sm text-tenue">{{ $t('historial.duracion') }}: {{ duracion(s.duracionSeg) }}</p>
-            </div>
-          </template>
-          <p v-else class="text-sm text-tenue">{{ $t('historial.sinTexto') }}</p>
-
-          <AnalisisIA :sesion="s" class="mt-4" />
         </div>
       </li>
     </ul>
