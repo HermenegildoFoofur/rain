@@ -12,6 +12,7 @@ const props = defineProps({
 const { t, locale } = useI18n()
 const analizando = ref(false)
 const error = ref('')
+const detalleError = ref('')
 const guardadoPendiente = ref(false)
 const disponible = computed(() => iaLista(ia))
 const mensajeError = computed(() => {
@@ -34,6 +35,7 @@ function textoContexto(n) {
 async function analizar() {
   if (analizando.value) return
   error.value = ''
+  detalleError.value = ''
   guardadoPendiente.value = false
   await cargarAjustesIA()
   if (!iaLista(ia)) {
@@ -58,6 +60,7 @@ async function analizar() {
     guardadoPendiente.value = guardado.destino === 'pendiente'
   } catch (e) {
     error.value = codigoIA(e)
+    detalleError.value = String(e?.detalle || '').trim()
   } finally {
     analizando.value = false
   }
@@ -100,5 +103,6 @@ async function analizar() {
     </p>
     <p v-if="guardadoPendiente" class="mt-2 text-sm text-tenue" role="status">{{ $t('ia.guardadoPendiente') }}</p>
     <p v-if="error" class="mt-2 text-sm text-peligro" role="alert">{{ mensajeError }}</p>
+    <p v-if="error && detalleError" class="mt-1 break-words text-xs text-tenue">{{ $t('ia.detalle') }}: {{ detalleError }}</p>
   </div>
 </template>

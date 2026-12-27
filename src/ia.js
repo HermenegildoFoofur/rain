@@ -282,6 +282,31 @@ export function codigoIA(e) {
   return validos.includes(c) ? c : 'servidor'
 }
 
+function fallo(codigo, detalle = '') {
+  const e = new Error(codigo)
+  e.detalle = String(detalle || '').slice(0, 280)
+  return e
+}
+
+function detalleDeJson(j) {
+  if (!j || typeof j !== 'object') return ''
+  const d = j.error?.message || j.message || (typeof j.error === 'string' ? j.error : '')
+  return d ? String(d).slice(0, 280) : ''
+}
+
+async function leerDetalleRespuesta(r) {
+  try {
+    const j = await r.clone().json()
+    const d = detalleDeJson(j)
+    if (d) return d
+  } catch (e) { /* no es JSON */ }
+  try {
+    const t = (await r.clone().text()).trim()
+    if (t && !t.startsWith('<')) return t.slice(0, 280)
+  } catch (e) { /* sin cuerpo */ }
+  return ''
+}
+
 function urlModelos(config) {
   const base = String(config.baseUrl || '').trim().replace(/\/+$/, '').replace(/\/chat\/completions$/, '')
   return `${base}/models`
@@ -346,33 +371,39 @@ export async function analizarSesion(sesion, config, idioma = 'es', contexto = [
         model: modelo,
         messages: construirMensajes(sesion, idioma, previos),
         temperature: 0.7,
-        max_tokens: 500,
+        max_tokens: 800,
       }),
       signal: ctrl.signal,
     })
   } catch (e) {
-    if (e && e.name === 'AbortError') throw new Error('tiempo')
-    throw new Error('red')
+    if (e && e.name === 'AbortError') throw fallo('tiempo')
+    throw fallo('red', e?.message || '')
   } finally {
     clearTimeout(reloj)
   }
 
-  if (r.status === 401 || r.status === 403) throw new Error('clave')
-  if (r.status === 402 || r.status === 429) {
-    const seg = await segundosDeLimite(r)
-    if (esGratis) guardarEspera(seg)
-    throw new Error('limite')
+  if (!r.ok) {
+    if (r.status === 402 || r.status === 429) {
+      const seg = await segundosDeLimite(r)
+      if (esGratis) guardarEspera(seg)
+      throw fallo('limite', await leerDetalleRespuesta(r))
+    }
+    const detalle = await leerDetalleRespuesta(r)
+    if (r.status === 401 || r.status === 403) throw fallo('clave', detalle || `HTTP ${r.status}`)
+    if (r.status === 400 || r.status === 404 || r.status === 422) throw fallo('config', detalle || `HTTP ${r.status}`)
+    throw fallo('servidor', detalle || `HTTP ${r.status}`)
   }
-  if (r.status === 400 || r.status === 404 || r.status === 422) throw new Error('config')
-  if (!r.ok) throw new Error('servidor')
   let data
   try {
     data = await r.json()
   } catch (e) {
-    throw new Error('formato')
+    throw fallo('formato')
   }
   const texto = extraerTexto(data).replace(/\*\*/g, '').trim()
-  if (!texto) throw new Error('vacio')
+  if (!texto) {
+    const motivo = data?.choices?.[0]?.finish_reason
+    throw fallo('vacio', motivo ? `finish_reason: ${motivo}` : '')
+  }
   if (esGratis) limpiarEspera()
   return {
     texto,

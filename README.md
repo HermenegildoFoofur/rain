@@ -11,7 +11,7 @@ PWA de calma y autocuidado para acompañar los impulsos de **comida, tabaco, alc
 ## Qué incluye
 
 - **Sesión guiada RAIN** en cuatro pasos, con preguntas distintas para cada impulso (comida, tabaco, alcohol, marihuana y apego). Cada paso tiene su propia pista y un campo de notas adaptado: **Investigar** es para entender qué hay debajo y **Nutrir** para elegir una acción concreta.
-- **Intensidad antes y después** de cada sesión para ver si el impulso baja.
+- **Intensidad antes y después** de cada sesión para ver si el impulso baja: la fuerza del impulso se mide de 0 a 10 (`Impulso antes` al empezar e `Impulso después` al terminar).
 - **Cada sesión tiene su propia URL** (`/sesion/<id>`): las sesiones recientes del inicio son pinchables y se pueden compartir con un enlace.
 - **Borrador automático**: si cierras la app a medias, al volver puedes continuar.
 - **Pausa de respiración** de 60 segundos (4 s inhalar, 2 s mantener, 6 s exhalar), también disponible dentro del paso «Permitir».
@@ -69,6 +69,7 @@ npm run build     # compila a dist/ (incluye 404.html para rutas limpias)
 
 - **Vue 3** empaquetado con Vite, **Vue Router** con rutas limpias (sin `#`), **vue-i18n**, **Tailwind CSS 4** con los tokens y fuentes de la casa (Cuprum y Rajdhani, servidas localmente) y **Font Awesome 6** instalado en el paquete.
 - La app se monta siempre antes de canjear el permiso OAuth; si el intercambio falla o tarda, la pantalla sigue respondiendo y muestra el error.
+- El service worker se registra con `updateViaCache: 'none'` y recarga la página cuando una versión nueva toma el control, para que los cambios lleguen sin borrar la caché a mano.
 - Los iconos son propios: los SVG de origen están en `scripts/iconos/` y los PNG/ICO de `public/` se generan a partir de ellos.
 - Para añadir un idioma: crea `src/idiomas/<código>.js` con `{ idioma, nombre, mensajes }`. El selector de Ajustes y la detección del navegador lo recogen solos; `es` es el idioma de reserva.
 

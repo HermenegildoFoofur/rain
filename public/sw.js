@@ -1,6 +1,6 @@
 // Service worker de RAIN: app shell offline y carga rápida.
 // No toca otras origins (remoteStorage) ni peticiones que no sean GET.
-const VERSION = 'rain-v2'
+const VERSION = 'rain-v3'
 const BASE = new URL('./', self.registration.scope).pathname // '/rain/' o '/'
 const SHELL = [
   BASE,
@@ -96,7 +96,7 @@ self.addEventListener('fetch', (event) => {
   if (req.mode === 'navigate') {
     event.respondWith((async () => {
       try {
-        const res = await fetch(req)
+        const res = await fetch(req, { cache: 'no-store' })
         if (res && res.ok) {
           const cache = await caches.open(VERSION)
           await cache.put(absoluta(BASE + 'index.html'), res.clone())

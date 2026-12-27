@@ -144,15 +144,6 @@ watch(id, preparar)
         <p v-if="estadoCompartir === 'copiado'" class="mt-2 text-sm text-exito" role="status">{{ $t('detalle.enlaceCopiado') }}</p>
         <p v-else-if="estadoCompartir === 'listo'" class="mt-2 text-sm text-exito" role="status">{{ $t('detalle.enlaceListo') }}</p>
         <p v-else-if="estadoCompartir === 'error'" class="mt-2 text-sm text-peligro" role="alert">{{ $t('detalle.errorCompartir') }}</p>
-        <input
-          :value="enlace"
-          type="text"
-          readonly
-          class="campo mt-2 text-xs"
-          :aria-label="$t('detalle.enlace')"
-          @focus="$event.target.select()"
-        />
-        <p class="mt-1 text-xs leading-relaxed text-tenue">{{ $t('detalle.enlaceAyuda') }}</p>
 
         <div class="mt-4 flex flex-wrap items-center gap-2">
           <span class="pastilla">
@@ -167,6 +158,7 @@ watch(id, preparar)
             {{ $t('historial.pendiente') }}
           </span>
         </div>
+        <p class="mt-2 text-sm leading-relaxed text-tenue">{{ $t('detalle.impulsoAyuda') }}</p>
         <p v-if="sesion.duracionSeg > 0" class="mt-2 text-sm text-tenue">
           {{ $t('historial.duracion') }}: {{ duracion(sesion.duracionSeg) }}
         </p>

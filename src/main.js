@@ -35,9 +35,20 @@ if (!soloCargando) {
 
 // PWA: se registra solo en compilación (en desarrollo molesta el caché).
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
-      .catch(() => {})
+  const yaControlada = Boolean(navigator.serviceWorker.controller)
+  let recargando = false
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!yaControlada || recargando) return
+    recargando = true
+    window.location.reload()
+  })
+  window.addEventListener('load', async () => {
+    try {
+      const reg = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, {
+        scope: import.meta.env.BASE_URL,
+        updateViaCache: 'none',
+      })
+      reg.update().catch(() => {})
+    } catch (e) { /* sin service worker */ }
   })
 }
