@@ -327,7 +327,6 @@ export default {
     'ia.avisoGuardado': 'Al terminar, el consejo se guarda en esta sesión y en tu remoteStorage.',
     'ia.detalle': 'Detalle',
     'ia.guardadoPendiente': 'Guardado en este dispositivo; se subirá a tu remoteStorage al sincronizar.',
-    'ia.esperando': 'Esperando {n} segundos para el análisis…',
     'ia.esperandoBoton': 'Esperando {n} s…',
     'ia.contextoUno': 'Con 1 análisis previo como contexto',
     'ia.contextoVarios': 'Con {n} análisis previos como contexto',

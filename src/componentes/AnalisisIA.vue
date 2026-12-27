@@ -174,16 +174,6 @@ async function ejecutarAnalisis() {
       <RouterLink to="/ajustes" class="enlace">{{ $t('ia.configurar') }}</RouterLink>
     </p>
 
-    <div
-      v-if="esperando"
-      class="mt-3 flex items-start gap-2 rounded-xl border border-borde bg-superficie-2 p-3 text-sm"
-      role="status"
-      aria-live="polite"
-    >
-      <i class="fa-solid fa-hourglass-half mt-0.5 text-acento" aria-hidden="true"></i>
-      <span>{{ $t('ia.esperando', { n: segundosEsperaActual }) }}</span>
-    </div>
-
     <p v-if="guardadoPendiente" class="mt-2 text-sm text-tenue" role="status">{{ $t('ia.guardadoPendiente') }}</p>
     <p v-if="error" class="mt-2 text-sm text-peligro" role="alert">{{ mensajeError }}</p>
     <p v-if="error && detalleError" class="mt-1 break-words text-xs text-tenue">{{ $t('ia.detalle') }}: {{ detalleError }}</p>
