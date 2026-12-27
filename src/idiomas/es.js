@@ -338,6 +338,7 @@ export default {
     'detalle.enlaceListo': 'Enlace listo para compartir.',
     'detalle.errorCompartir': 'No se ha podido copiar el enlace. Cópialo desde el texto de abajo.',
     'detalle.enlaceAyuda': 'El enlace abre esta sesión en este dispositivo o en otro con acceso a tu remoteStorage.',
+    'detalle.enlace': 'Enlace de la sesión',
     'detalle.noEncontrada': 'No se encuentra esta sesión en este dispositivo. Si el enlace es de otro dispositivo, necesita acceso al remoteStorage donde está guardada.',
     'detalle.cargando': 'Cargando sesión…',
     'detalle.anotaciones': 'Anotaciones',

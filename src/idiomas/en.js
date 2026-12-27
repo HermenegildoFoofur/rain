@@ -338,6 +338,7 @@ export default {
     'detalle.enlaceListo': 'Link ready to share.',
     'detalle.errorCompartir': 'The link could not be copied. Copy it from the text below.',
     'detalle.enlaceAyuda': 'The link opens this session on this device or on another one with access to your remoteStorage.',
+    'detalle.enlace': 'Session link',
     'detalle.noEncontrada': 'This session cannot be found on this device. If the link comes from another device, it needs access to the remoteStorage where it is saved.',
     'detalle.cargando': 'Loading session…',
     'detalle.anotaciones': 'Notes',

@@ -69,7 +69,27 @@ async function compartir() {
     await navigator.clipboard.writeText(url)
     estadoCompartir.value = 'copiado'
   } catch (e) {
-    estadoCompartir.value = 'error'
+    estadoCompartir.value = copiarLegacy(url) ? 'copiado' : 'error'
+  }
+}
+
+function copiarLegacy(texto) {
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = texto
+    ta.setAttribute('readonly', '')
+    ta.style.position = 'fixed'
+    ta.style.top = '-1000px'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.focus()
+    ta.select()
+    ta.setSelectionRange(0, texto.length)
+    const ok = document.execCommand('copy')
+    document.body.removeChild(ta)
+    return ok
+  } catch (e) {
+    return false
   }
 }
 
@@ -124,7 +144,14 @@ watch(id, preparar)
         <p v-if="estadoCompartir === 'copiado'" class="mt-2 text-sm text-exito" role="status">{{ $t('detalle.enlaceCopiado') }}</p>
         <p v-else-if="estadoCompartir === 'listo'" class="mt-2 text-sm text-exito" role="status">{{ $t('detalle.enlaceListo') }}</p>
         <p v-else-if="estadoCompartir === 'error'" class="mt-2 text-sm text-peligro" role="alert">{{ $t('detalle.errorCompartir') }}</p>
-        <p class="mt-2 break-all text-xs leading-relaxed text-tenue">{{ enlace }}</p>
+        <input
+          :value="enlace"
+          type="text"
+          readonly
+          class="campo mt-2 text-xs"
+          :aria-label="$t('detalle.enlace')"
+          @focus="$event.target.select()"
+        />
         <p class="mt-1 text-xs leading-relaxed text-tenue">{{ $t('detalle.enlaceAyuda') }}</p>
 
         <div class="mt-4 flex flex-wrap items-center gap-2">
