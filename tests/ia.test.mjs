@@ -17,7 +17,7 @@ class Memoria {
 }
 globalThis.localStorage = new Memoria()
 
-const { construirMensajes, analizarSesion, guardarAjustesIA, cargarAjustesIA, ia, iaLista, codigoIA, POLLINATIONS_URL, RUTA_IA, contextoPrevio, configLimpia, listarModelos, segundosEspera } = await import('../src/ia.js')
+const { construirMensajes, analizarSesion, guardarAjustesIA, cargarAjustesIA, ia, iaLista, codigoIA, POLLINATIONS_URL, RUTA_IA, contextoPrevio, configLimpia, listarModelos, segundosEspera, probarConexionIA, extraerTexto } = await import('../src/ia.js')
 
 const SESION = {
   v: 1,
@@ -82,6 +82,27 @@ test('construirMensajes añade los análisis previos como contexto en ambos idio
   assert.match(en[0].content, /previous analyses/)
   assert.match(en[1].content, /Previously saved analyses/)
   assert.match(en[1].content, /\(Food\)/)
+})
+
+test('el prompt incluye contexto de la app, su objetivo y el específico de cada adicción', () => {
+  const areas = ['comida', 'tabaco', 'alcohol', 'marihuana', 'apego']
+  for (const a of areas) {
+    const es = construirMensajes({ ...SESION, adiccion: a }, 'es')[0].content
+    assert.match(es, /Contexto de la aplicación RAIN/)
+    assert.match(es, /Objetivo de la app y de tus consejos/)
+    assert.match(es, new RegExp(`Contexto de ${a}:`))
+    const en = construirMensajes({ ...SESION, adiccion: a }, 'en')[0].content
+    assert.match(en, /RAIN app context/)
+    assert.match(en, /Goal of the app and your advice/)
+    assert.match(en, /context:/i)
+  }
+  const comida = construirMensajes({ ...SESION, adiccion: 'comida' }, 'es')[0].content
+  const alcohol = construirMensajes({ ...SESION, adiccion: 'alcohol' }, 'es')[0].content
+  assert.match(comida, /No fomentes dietas restrictivas/)
+  assert.match(alcohol, /supervisión médica/)
+  assert.notEqual(comida, alcohol)
+  assert.match(construirMensajes({ ...SESION, adiccion: 'apego' }, 'es')[0].content, /016/)
+  assert.match(construirMensajes({ ...SESION, adiccion: 'apego' }, 'en')[0].content, /016/)
 })
 
 test('configLimpia conserva el contexto y analizarSesion lo respeta', async () => {
@@ -197,6 +218,56 @@ test('listarModelos consulta /models con la clave, deduplica y ordena', async ()
   await assert.rejects(() => listarModelos(cfg), /modelos/)
   globalThis.fetch = async () => new Response(JSON.stringify({ models: ['b', 'a'] }), { status: 200 })
   assert.deepEqual(await listarModelos(cfg), ['a', 'b'])
+})
+
+test('probarConexionIA prueba el proveedor y reintenta sin parámetros opcionales si el modelo los rechaza', async () => {
+  globalThis.localStorage = new Memoria()
+  const llamadas = []
+  globalThis.fetch = async (url, opciones = {}) => {
+    llamadas.push({ url, auth: opciones.headers?.Authorization, body: JSON.parse(opciones.body) })
+    if (llamadas.length === 1) {
+      return new Response(
+        JSON.stringify({ error: { message: "Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead." } }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } },
+      )
+    }
+    return new Response(JSON.stringify({ model: 'modelo-x', choices: [{ message: { content: 'Conexión correcta' } }] }), { status: 200 })
+  }
+  const cfg = { proveedor: 'openai', baseUrl: 'https://api.ejemplo.org/v1', modelo: 'modelo-x', clave: 'clave-1' }
+  const res = await probarConexionIA(cfg, 'es')
+  assert.equal(res.texto, 'Conexión correcta')
+  assert.equal(llamadas.length, 2)
+  assert.equal(llamadas[0].url, 'https://api.ejemplo.org/v1/chat/completions')
+  assert.equal(llamadas[0].auth, 'Bearer clave-1')
+  assert.equal(llamadas[0].body.max_tokens, 120)
+  assert.equal(llamadas[1].body.max_tokens, undefined)
+  assert.equal(llamadas[1].body.temperature, undefined)
+  assert.equal(llamadas[1].body.model, 'modelo-x')
+
+  // Un 400 de verdad conserva el mensaje del proveedor como detalle.
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ error: { message: 'modelo inexistente' } }), { status: 400, headers: { 'Content-Type': 'application/json' } })
+  try {
+    await probarConexionIA(cfg, 'es')
+    assert.fail('debería fallar')
+  } catch (e) {
+    assert.equal(e.message, 'config')
+    assert.match(e.detalle, /modelo inexistente/)
+  }
+
+  // Un 200 con error dentro del JSON también se detecta.
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ error: { message: 'Cuota agotada' } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  try {
+    await probarConexionIA(cfg, 'es')
+    assert.fail('debería fallar')
+  } catch (e) {
+    assert.equal(e.message, 'servidor')
+    assert.match(e.detalle, /Cuota agotada/)
+  }
+
+  // Si el modelo solo devuelve reasoning_content, se usa como texto.
+  assert.equal(extraerTexto({ choices: [{ message: { content: null, reasoning_content: 'Piensa y responde' } }] }), 'Piensa y responde')
 })
 
 test('guardarAjustesIA guarda la clave en este dispositivo y en rain/ia.json del remoteStorage', async () => {

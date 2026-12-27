@@ -16,7 +16,8 @@ PWA de calma y autocuidado para acompañar los impulsos de **comida, tabaco, alc
 - **Borrador automático**: si cierras la app a medias, al volver puedes continuar.
 - **Pausa de respiración** de 60 segundos (4 s inhalar, 2 s mantener, 6 s exhalar), también disponible dentro del paso «Permitir».
 - **Historial** con filtro por área: cada tarjeta es pinchable y abre la sesión en su propia URL (`/sesion/<id>`), con borrado en dos pasos.
-- **Análisis opcional con IA** desde el detalle de una sesión (también enlazado desde el inicio): un consejo breve que se guarda en la propia sesión y en tu remoteStorage. En Ajustes puedes usar la opción gratuita sin clave (Pollinations) o configurar una API compatible con OpenAI con tu URL, modelo y clave, y decidir si quieres darle como contexto hasta 5 análisis anteriores.
+- **Análisis opcional con IA** desde el detalle de una sesión (también enlazado desde el inicio): un consejo breve que se guarda en la propia sesión y en tu remoteStorage. En Ajustes puedes usar la opción gratuita sin clave (Pollinations) o configurar una API compatible con OpenAI con tu URL, modelo y clave, y decidir si quieres darle como contexto hasta 5 análisis anteriores. El prompt incluye el contexto de la app y su objetivo, además de instrucciones específicas según la adicción (comida, tabaco, alcohol, marihuana o apego).
+- **Probar IA** en Ajustes: hace una petición corta real con la configuración actual y muestra la respuesta o el error con su detalle, sin tener que analizar una sesión.
 - **Guía RAIN** con los cuatro pasos, una ficha por impulso y notas de cuidado (incluida una advertencia sobre la abstinencia de alcohol y recursos de ayuda).
 - **Ajustes**: idioma, conexión a remoteStorage, sincronización, recarga completa del almacén, análisis con IA y descarga de una copia local en JSON.
 
@@ -46,9 +47,9 @@ rain/ia.json
 ```
 
 - El análisis con IA es **opcional y se pide sesión a sesión** desde el historial o desde la URL de la sesión. Con la opción gratuita, el texto de la sesión se envía a Pollinations.AI; con una API compatible con OpenAI, se envía al proveedor configurado. El consejo recibido se guarda dentro de la propia sesión (`consejoIA`) y también en tu remoteStorage.
-- Si la opción de contexto está activa, el análisis incluye hasta 5 consejos guardados anteriores (recortados) para que la IA no repita ideas; `contextoUsado` indica cuántos se incluyeron. Se puede desactivar en Ajustes.
+- Si la opción de contexto está activa, el análisis incluye hasta 5 consejos guardados anteriores (recortados) para que la IA no repita ideas; `contextoUsado` indica cuántos se incluyeron. Se puede desactivar en Ajustes. Además, el prompt lleva siempre el contexto de RAIN (app de autocuidado, datos privados en remoteStorage, objetivo de acompañar sin juzgar) y el contexto del área concreta (por ejemplo, la advertencia de no dejar el alcohol de golpe sin supervisión médica o el aviso del 016 en apego).
 - La opción gratuita de Pollinations permite **1 análisis cada 45 segundos por red**; la app guarda la espera y muestra cuántos segundos faltan en lugar de fallar sin explicación. Para análisis frecuentes se puede usar una clave gratuita de un proveedor compatible con OpenAI (por ejemplo OpenRouter, Groq o Google Gemini).
-- Con una API compatible con OpenAI, el botón **«Ver modelos»** consulta `GET {URL base}/models` con la clave y muestra la lista para elegir el modelo, sin tener que escribirlo a mano.
+- Con una API compatible con OpenAI, el botón **«Ver modelos»** consulta `GET {URL base}/models` con la clave y muestra la lista para elegir el modelo, sin tener que escribirlo a mano. Si el modelo rechaza parámetros opcionales (`max_tokens` o `temperature`), la app reintenta con el cuerpo mínimo.
 - Los ajustes de IA (proveedor, URL, modelo, clave y contexto) se guardan en `rain/ia.json` de tu remoteStorage y en una caché local del dispositivo. La clave solo se envía al proveedor elegido al pedir un análisis; si no hay remoteStorage conectado, queda solo en este dispositivo y se sube al conectar.
 - Las URLs `/sesion/<id>` abren la sesión desde el almacén local o, si hay remoteStorage conectado, tras sincronizar. Compartir el enlace sirve para dispositivos con acceso a ese mismo remoteStorage; el enlace no expone datos por sí solo.
 
@@ -93,6 +94,7 @@ src/rs.js               descubrimiento, PKCE, cuentas y operaciones remoteStorag
 src/almacenLocal.js     IndexedDB (con reserva en localStorage/memoria)
 src/sesiones.js         estado, sincronización, cola de subida y borrados
 src/ia.js               ajustes de IA, proveedores, prompt, contexto y llamada al análisis
+src/contextoIA.js       contexto fijo de la app y por adicción para el prompt
 src/adicciones.js       áreas y pasos
 src/idiomas/            textos es/en
 src/vistas/             Inicio, Sesión, Pausa, Historial, SesionDetalle, Guía, Ajustes, Conectar, Acerca

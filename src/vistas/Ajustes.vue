@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { IDIOMAS, idioma, cambiarIdioma } from '../i18n.js'
 import { estado, sincronizar, desconectar } from '../sesiones.js'
 import { urlServidor, almacenActivo } from '../rs.js'
-import { ia, cargarAjustesIA, guardarAjustesIA, listarModelos, codigoIA } from '../ia.js'
+import { ia, cargarAjustesIA, guardarAjustesIA, listarModelos, codigoIA, probarConexionIA, segundosEspera } from '../ia.js'
 import { formatearFecha, formatearDia } from '../fechas.js'
 
 const { t, locale } = useI18n()
@@ -14,7 +14,20 @@ const mostrarClave = ref(false)
 const modelos = ref([])
 const cargandoModelos = ref(false)
 const errorModelos = ref('')
+const probandoIA = ref(false)
+const pruebaIA = ref(null)
+const errorPrueba = ref('')
+const detallePrueba = ref('')
 let timerDesconectar = null
+
+const mensajePruebaError = computed(() => {
+  if (!errorPrueba.value) return ''
+  if (errorPrueba.value === 'limite') {
+    const s = segundosEspera()
+    if (s > 0) return t('ia.error.limiteGratis', { n: s })
+  }
+  return t('ia.error.' + errorPrueba.value)
+})
 
 const textoEstadoIA = computed(() => {
   if (ia.estado === 'remoto') return t('ajustes.iaGuardadoRemoto')
@@ -26,6 +39,9 @@ const textoEstadoIA = computed(() => {
 function tocar() {
   ia.estado = ''
   ia.codigoError = ''
+  pruebaIA.value = null
+  errorPrueba.value = ''
+  detallePrueba.value = ''
 }
 
 function cambiarProveedor() {
@@ -57,6 +73,25 @@ async function cargarModelos() {
     errorModelos.value = codigoIA(e)
   } finally {
     cargandoModelos.value = false
+  }
+}
+
+async function probarIA() {
+  if (probandoIA.value) return
+  probandoIA.value = true
+  pruebaIA.value = null
+  errorPrueba.value = ''
+  detallePrueba.value = ''
+  try {
+    pruebaIA.value = await probarConexionIA(
+      { proveedor: ia.proveedor, baseUrl: ia.baseUrl, modelo: ia.modelo, clave: ia.clave },
+      locale.value,
+    )
+  } catch (e) {
+    errorPrueba.value = codigoIA(e)
+    detallePrueba.value = String(e?.detalle || '').trim()
+  } finally {
+    probandoIA.value = false
   }
 }
 
@@ -317,10 +352,25 @@ onBeforeUnmount(() => {
           <i v-if="ia.guardando" class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>
           {{ ia.guardando ? $t('ajustes.iaGuardando') : $t('ajustes.iaGuardar') }}
         </button>
+        <button type="button" class="boton-suave px-4 py-2" :disabled="probandoIA" @click="probarIA">
+          <i v-if="probandoIA" class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>
+          <i v-else class="fa-solid fa-vial" aria-hidden="true"></i>
+          {{ probandoIA ? $t('ajustes.iaProbando') : $t('ajustes.iaProbar') }}
+        </button>
         <span v-if="textoEstadoIA" class="text-sm" :class="ia.estado === 'remoto' ? 'text-exito' : 'text-tenue'" role="status">
           {{ textoEstadoIA }}
         </span>
       </div>
+      <p class="mt-1 text-xs leading-relaxed text-tenue">{{ $t('ajustes.iaPruebaAviso') }}</p>
+      <div v-if="pruebaIA" class="mt-3 rounded-xl border border-exito/40 bg-exito/10 p-3 text-sm" role="status">
+        <p class="font-medium text-exito">{{ $t('ajustes.iaPruebaOk') }}</p>
+        <p class="mt-1 whitespace-pre-line">{{ pruebaIA.texto }}</p>
+        <p class="mt-1 text-xs text-tenue">{{ pruebaIA.modelo }}</p>
+      </div>
+      <p v-if="errorPrueba" class="mt-2 text-sm text-peligro" role="alert">{{ mensajePruebaError }}</p>
+      <p v-if="errorPrueba && detallePrueba" class="mt-1 break-words text-xs text-tenue">
+        {{ $t('ia.detalle') }}: {{ detallePrueba }}
+      </p>
       <p v-if="ia.codigoError" class="mt-2 text-sm text-peligro" role="alert">{{ $t('error.' + ia.codigoError) }}</p>
     </section>
 

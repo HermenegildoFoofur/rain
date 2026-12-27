@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { almacenActivo, leerDoc, escribirDoc } from './rs.js'
+import { contextoParaPrompt } from './contextoIA.js'
 
 // Ajustes de análisis con IA. La configuración (incluida la clave, si la hay)
 // vive en localStorage como caché y en `rain/ia.json` del remoteStorage de la
@@ -245,9 +246,11 @@ export function construirMensajes(sesion, idioma = 'es', contexto = []) {
     }
   }
 
-  const sistema = es
+  const instrucciones = es
     ? 'Eres un acompañante sereno y práctico especializado en la técnica RAIN (Reconocer, Permitir, Investigar, Nutrir). Analizas las notas de una persona sobre un impulso o hábito (comida, tabaco, alcohol, marihuana o apego). Si se incluyen análisis previos, úsalos solo como contexto para no repetir consejos y responder mejor a la sesión actual; céntrate en la sesión actual. Responde en español, en segunda persona, con tono cálido y sin juzgar. Da un consejo breve (máximo 160 palabras): 2 o 3 observaciones útiles y 1 pregunta pequeña para seguir. No diagnostiques, no recetes medicación ni sustituyas a un profesional. Si detectas riesgo de autolesión, abstinencia peligrosa o violencia, invita con claridad a buscar ayuda profesional o de emergencia. Usa texto plano con guiones, sin markdown. No menciones literalmente los análisis previos ni digas que te los han pasado.'
     : 'You are a calm, practical companion specialised in the RAIN technique (Recognize, Allow, Investigate, Nurture). You analyse a person’s notes about an urge or habit (food, tobacco, alcohol, marijuana or attachment). If previous analyses are included, use them only as context to avoid repeating advice and to respond better to the current session; focus on the current session. Reply in English, in the second person, with a warm and non-judgemental tone. Give brief advice (maximum 160 words): 2 or 3 useful observations and 1 small question to continue. Do not diagnose, prescribe medication or replace a professional. If you detect risk of self-harm, dangerous withdrawal or violence, clearly invite the person to seek professional or emergency help. Use plain text with dashes, no markdown. Do not mention the previous analyses literally or say that they were sent to you.'
+  const { app, area: contextoArea } = contextoParaPrompt(sesion?.adiccion, idioma)
+  const sistema = [instrucciones, app, contextoArea].filter(Boolean).join('\n\n')
   const usuario = es
     ? `Analiza esta sesión RAIN y dame un consejo práctico:\n\n${lineas.join('\n')}${bloqueContexto}`
     : `Analyse this RAIN session and give me practical advice:\n\n${lineas.join('\n')}${bloqueContexto}`
@@ -258,16 +261,19 @@ export function construirMensajes(sesion, idioma = 'es', contexto = []) {
 }
 
 export function extraerTexto(data) {
-  const c = data?.choices?.[0]?.message?.content
-  if (typeof c === 'string') return c
+  const msg = data?.choices?.[0]?.message
+  const c = msg?.content
+  if (typeof c === 'string' && c.trim()) return c
   if (Array.isArray(c)) {
-    return c
+    const unido = c
       .map((p) => (typeof p === 'string' ? p : p?.text || ''))
       .join('')
+    if (unido.trim()) return unido
   }
-  if (typeof data?.choices?.[0]?.text === 'string') return data.choices[0].text
+  if (typeof msg?.reasoning_content === 'string' && msg.reasoning_content.trim()) return msg.reasoning_content
+  if (typeof data?.choices?.[0]?.text === 'string' && data.choices[0].text.trim()) return data.choices[0].text
   if (typeof data?.text === 'string') return data.text
-  return ''
+  return typeof c === 'string' ? c : ''
 }
 
 function urlChat(config) {
@@ -348,50 +354,60 @@ export async function listarModelos(config) {
   return lista
 }
 
-export async function analizarSesion(sesion, config, idioma = 'es', contexto = []) {
-  const c = configLimpia(config)
-  if (c.proveedor === 'openai' && (!c.clave || !c.baseUrl || !c.modelo)) throw new Error('config')
+function esErrorDeParametros(detalle) {
+  return /max_tokens|max_completion_tokens|temperature|unsupported|not supported|unrecognized|invalid_request/i.test(String(detalle || ''))
+}
 
+async function errorDeRespuesta(r, esGratis, detallePrevio = '') {
+  if (r.status === 402 || r.status === 429) {
+    const seg = await segundosDeLimite(r)
+    if (esGratis) guardarEspera(seg)
+    throw fallo('limite', detallePrevio || (await leerDetalleRespuesta(r)))
+  }
+  const detalle = detallePrevio || (await leerDetalleRespuesta(r))
+  if (r.status === 401 || r.status === 403) throw fallo('clave', detalle || `HTTP ${r.status}`)
+  if (r.status === 400 || r.status === 404 || r.status === 422) throw fallo('config', detalle || `HTTP ${r.status}`)
+  throw fallo('servidor', detalle || `HTTP ${r.status}`)
+}
+
+async function llamarChat(c, messages, maxTokens = 800, timeoutMs = 60000) {
   const esGratis = c.proveedor === 'gratis'
-  if (esGratis && segundosEspera() > 0) throw new Error('limite')
   const url = esGratis ? POLLINATIONS_URL : urlChat(c)
   const modelo = esGratis ? 'openai' : c.modelo
   const cabeceras = { 'Content-Type': 'application/json' }
   if (!esGratis) cabeceras.Authorization = `Bearer ${c.clave}`
-  const previos = c.contexto && Array.isArray(contexto) ? contexto.slice(0, 5).filter((x) => x && String(x.texto || '').trim()) : []
 
-  const ctrl = new AbortController()
-  const reloj = setTimeout(() => ctrl.abort(), 60000)
-  let r
-  try {
-    r = await fetch(url, {
-      method: 'POST',
-      headers: cabeceras,
-      body: JSON.stringify({
-        model: modelo,
-        messages: construirMensajes(sesion, idioma, previos),
-        temperature: 0.7,
-        max_tokens: 800,
-      }),
-      signal: ctrl.signal,
-    })
-  } catch (e) {
-    if (e && e.name === 'AbortError') throw fallo('tiempo')
-    throw fallo('red', e?.message || '')
-  } finally {
-    clearTimeout(reloj)
+  async function enviar(cuerpo) {
+    const ctrl = new AbortController()
+    const reloj = setTimeout(() => ctrl.abort(), timeoutMs)
+    try {
+      return await fetch(url, {
+        method: 'POST',
+        headers: cabeceras,
+        body: JSON.stringify(cuerpo),
+        signal: ctrl.signal,
+      })
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw fallo('tiempo')
+      throw fallo('red', e?.message || '')
+    } finally {
+      clearTimeout(reloj)
+    }
   }
 
+  let r = await enviar({ model: modelo, messages, temperature: 0.7, max_tokens: maxTokens })
   if (!r.ok) {
-    if (r.status === 402 || r.status === 429) {
-      const seg = await segundosDeLimite(r)
-      if (esGratis) guardarEspera(seg)
-      throw fallo('limite', await leerDetalleRespuesta(r))
+    if (r.status === 400) {
+      const detalle = await leerDetalleRespuesta(r)
+      if (esErrorDeParametros(detalle)) {
+        // Algunos modelos (por ejemplo de razonamiento) rechazan max_tokens o
+        // temperature. Se reintenta con el cuerpo mínimo.
+        r = await enviar({ model: modelo, messages })
+      } else {
+        throw await errorDeRespuesta(r, esGratis, detalle)
+      }
     }
-    const detalle = await leerDetalleRespuesta(r)
-    if (r.status === 401 || r.status === 403) throw fallo('clave', detalle || `HTTP ${r.status}`)
-    if (r.status === 400 || r.status === 404 || r.status === 422) throw fallo('config', detalle || `HTTP ${r.status}`)
-    throw fallo('servidor', detalle || `HTTP ${r.status}`)
+    if (!r.ok) throw await errorDeRespuesta(r, esGratis)
   }
   let data
   try {
@@ -399,6 +415,21 @@ export async function analizarSesion(sesion, config, idioma = 'es', contexto = [
   } catch (e) {
     throw fallo('formato')
   }
+  if (data && typeof data === 'object' && data.error && !Array.isArray(data.choices)) {
+    throw fallo('servidor', detalleDeJson(data) || 'Error del proveedor')
+  }
+  return { data, modelo: (data && data.model) || modelo }
+}
+
+export async function analizarSesion(sesion, config, idioma = 'es', contexto = []) {
+  const c = configLimpia(config)
+  if (c.proveedor === 'openai' && (!c.clave || !c.baseUrl || !c.modelo)) throw fallo('config')
+
+  const esGratis = c.proveedor === 'gratis'
+  if (esGratis && segundosEspera() > 0) throw fallo('limite')
+  const previos = c.contexto && Array.isArray(contexto) ? contexto.slice(0, 5).filter((x) => x && String(x.texto || '').trim()) : []
+
+  const { data, modelo: modeloUsado } = await llamarChat(c, construirMensajes(sesion, idioma, previos), 800)
   const texto = extraerTexto(data).replace(/\*\*/g, '').trim()
   if (!texto) {
     const motivo = data?.choices?.[0]?.finish_reason
@@ -407,8 +438,35 @@ export async function analizarSesion(sesion, config, idioma = 'es', contexto = [
   if (esGratis) limpiarEspera()
   return {
     texto,
-    modelo: (data && data.model) || modelo,
+    modelo: modeloUsado,
     proveedor: c.proveedor,
     contextoUsado: previos.length,
   }
+}
+
+// Prueba corta para Ajustes: usa exactamente el mismo endpoint y cabeceras que
+// el análisis real, sin gastar un análisis completo.
+export async function probarConexionIA(config, idioma = 'es') {
+  const c = configLimpia(config)
+  if (c.proveedor === 'openai' && (!c.clave || !c.baseUrl || !c.modelo)) throw fallo('config')
+  const esGratis = c.proveedor === 'gratis'
+  if (esGratis && segundosEspera() > 0) throw fallo('limite')
+  const es = idioma !== 'en'
+  const messages = es
+    ? [
+        { role: 'system', content: 'Estás probando una conexión. Responde con una frase corta confirmando que recibes el mensaje.' },
+        { role: 'user', content: 'Prueba de conexión de RAIN. Responde brevemente.' },
+      ]
+    : [
+        { role: 'system', content: 'You are testing a connection. Reply with one short sentence confirming that you receive the message.' },
+        { role: 'user', content: 'RAIN connection test. Reply briefly.' },
+      ]
+  const { data, modelo } = await llamarChat(c, messages, 120, 35000)
+  const texto = extraerTexto(data).replace(/\*\*/g, '').trim()
+  if (!texto) {
+    const motivo = data?.choices?.[0]?.finish_reason
+    throw fallo('vacio', motivo ? `finish_reason: ${motivo}` : '')
+  }
+  if (esGratis) limpiarEspera()
+  return { texto, modelo, proveedor: c.proveedor }
 }
