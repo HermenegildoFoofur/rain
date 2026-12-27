@@ -327,6 +327,8 @@ export default {
     'ia.avisoGuardado': 'When it finishes, the advice is saved in this session and in your remoteStorage.',
     'ia.detalle': 'Detail',
     'ia.guardadoPendiente': 'Saved on this device; it will be uploaded to your remoteStorage when syncing.',
+    'ia.esperando': 'Waiting {n} seconds for the analysis…',
+    'ia.esperandoBoton': 'Waiting {n} s…',
     'ia.contextoUno': 'With 1 previous analysis as context',
     'ia.contextoVarios': 'With {n} previous analyses as context',
     'ia.configurar': 'Set up AI',
