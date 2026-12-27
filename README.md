@@ -47,6 +47,8 @@ rain/ia.json
 
 - El análisis con IA es **opcional y se pide sesión a sesión** desde el historial o desde la URL de la sesión. Con la opción gratuita, el texto de la sesión se envía a Pollinations.AI; con una API compatible con OpenAI, se envía al proveedor configurado. El consejo recibido se guarda dentro de la propia sesión (`consejoIA`) y también en tu remoteStorage.
 - Si la opción de contexto está activa, el análisis incluye hasta 5 consejos guardados anteriores (recortados) para que la IA no repita ideas; `contextoUsado` indica cuántos se incluyeron. Se puede desactivar en Ajustes.
+- La opción gratuita de Pollinations permite **1 análisis cada 45 segundos por red**; la app guarda la espera y muestra cuántos segundos faltan en lugar de fallar sin explicación. Para análisis frecuentes se puede usar una clave gratuita de un proveedor compatible con OpenAI (por ejemplo OpenRouter, Groq o Google Gemini).
+- Con una API compatible con OpenAI, el botón **«Ver modelos»** consulta `GET {URL base}/models` con la clave y muestra la lista para elegir el modelo, sin tener que escribirlo a mano.
 - Los ajustes de IA (proveedor, URL, modelo, clave y contexto) se guardan en `rain/ia.json` de tu remoteStorage y en una caché local del dispositivo. La clave solo se envía al proveedor elegido al pedir un análisis; si no hay remoteStorage conectado, queda solo en este dispositivo y se sube al conectar.
 - Las URLs `/sesion/<id>` abren la sesión desde el almacén local o, si hay remoteStorage conectado, tras sincronizar. Compartir el enlace sirve para dispositivos con acceso a ese mismo remoteStorage; el enlace no expone datos por sí solo.
 

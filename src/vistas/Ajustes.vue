@@ -5,12 +5,15 @@ import { useI18n } from 'vue-i18n'
 import { IDIOMAS, idioma, cambiarIdioma } from '../i18n.js'
 import { estado, sincronizar, desconectar } from '../sesiones.js'
 import { urlServidor, almacenActivo } from '../rs.js'
-import { ia, cargarAjustesIA, guardarAjustesIA } from '../ia.js'
+import { ia, cargarAjustesIA, guardarAjustesIA, listarModelos, codigoIA } from '../ia.js'
 import { formatearFecha, formatearDia } from '../fechas.js'
 
 const { t, locale } = useI18n()
 const confirmandoDesconectar = ref(false)
 const mostrarClave = ref(false)
+const modelos = ref([])
+const cargandoModelos = ref(false)
+const errorModelos = ref('')
 let timerDesconectar = null
 
 const textoEstadoIA = computed(() => {
@@ -23,6 +26,38 @@ const textoEstadoIA = computed(() => {
 function tocar() {
   ia.estado = ''
   ia.codigoError = ''
+}
+
+function cambiarProveedor() {
+  tocar()
+  modelos.value = []
+  errorModelos.value = ''
+}
+
+function cambiarBase() {
+  tocar()
+  modelos.value = []
+  errorModelos.value = ''
+}
+
+async function cargarModelos() {
+  if (cargandoModelos.value) return
+  errorModelos.value = ''
+  modelos.value = []
+  if (!ia.baseUrl.trim()) {
+    errorModelos.value = 'config'
+    return
+  }
+  cargandoModelos.value = true
+  try {
+    const lista = await listarModelos({ proveedor: 'openai', baseUrl: ia.baseUrl, clave: ia.clave, modelo: ia.modelo })
+    modelos.value = lista.slice(0, 300)
+    if (modelos.value.length === 1 && !modelos.value.includes(ia.modelo)) ia.modelo = modelos.value[0]
+  } catch (e) {
+    errorModelos.value = codigoIA(e)
+  } finally {
+    cargandoModelos.value = false
+  }
 }
 
 async function guardarIA() {
@@ -180,7 +215,7 @@ onBeforeUnmount(() => {
 
       <div class="mt-4">
         <label for="ia-proveedor" class="etiqueta">{{ $t('ajustes.iaProveedor') }}</label>
-        <select id="ia-proveedor" v-model="ia.proveedor" class="campo max-w-md" @change="tocar">
+        <select id="ia-proveedor" v-model="ia.proveedor" class="campo max-w-md" @change="cambiarProveedor">
           <option value="gratis">{{ $t('ajustes.iaGratis') }}</option>
           <option value="openai">{{ $t('ajustes.iaOpenAI') }}</option>
         </select>
@@ -213,21 +248,43 @@ onBeforeUnmount(() => {
             placeholder="https://api.openai.com/v1"
             autocomplete="off"
             spellcheck="false"
-            @input="tocar"
+            @input="cambiarBase"
           />
+          <p class="mt-1 text-xs leading-relaxed text-tenue">{{ $t('ajustes.iaBaseAyuda') }}</p>
         </div>
         <div>
           <label for="ia-modelo" class="etiqueta">{{ $t('ajustes.iaModelo') }}</label>
-          <input
-            id="ia-modelo"
-            v-model.trim="ia.modelo"
-            type="text"
-            class="campo"
-            placeholder="gpt-4o-mini"
-            autocomplete="off"
-            spellcheck="false"
-            @input="tocar"
-          />
+          <div class="flex flex-wrap items-end gap-2">
+            <input
+              id="ia-modelo"
+              v-model.trim="ia.modelo"
+              list="ia-modelos-lista"
+              type="text"
+              class="campo min-w-0 flex-1"
+              placeholder="gpt-4o-mini"
+              autocomplete="off"
+              spellcheck="false"
+              @input="tocar"
+            />
+            <button type="button" class="boton-suave px-3 py-2 text-sm" :disabled="cargandoModelos" @click="cargarModelos">
+              <i v-if="cargandoModelos" class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>
+              <i v-else class="fa-solid fa-list" aria-hidden="true"></i>
+              {{ cargandoModelos ? $t('ajustes.iaModelosCargando') : $t('ajustes.iaCargarModelos') }}
+            </button>
+          </div>
+          <datalist id="ia-modelos-lista">
+            <option v-for="m in modelos" :key="m" :value="m"></option>
+          </datalist>
+          <div v-if="modelos.length" class="mt-2">
+            <label for="ia-modelos-select" class="etiqueta">{{ $t('ajustes.iaElegirModelo') }}</label>
+            <select id="ia-modelos-select" v-model="ia.modelo" class="campo" @change="tocar">
+              <option disabled value="">{{ $t('ajustes.iaElegirModelo') }}</option>
+              <option v-for="m in modelos" :key="m" :value="m">{{ m }}</option>
+              <option v-if="ia.modelo && !modelos.includes(ia.modelo)" :value="ia.modelo">{{ ia.modelo }}</option>
+            </select>
+            <p class="mt-1 text-xs text-tenue">{{ $t('ajustes.iaModelosListos', { n: modelos.length }) }}</p>
+          </div>
+          <p v-if="errorModelos" class="mt-2 text-sm text-peligro" role="alert">{{ $t('ia.error.' + errorModelos) }}</p>
         </div>
         <div>
           <label for="ia-clave" class="etiqueta">{{ $t('ajustes.iaClave') }}</label>

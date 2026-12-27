@@ -75,7 +75,7 @@ test('existen las claves dinámicas (áreas, pasos, preguntas, errores)', () => 
     dinamicas.push(`error.${c}`)
   }
   dinamicas.push('guia.alcohol.aviso', 'guia.apego.aviso', 'guia.empezarArea')
-  for (const c of ['config', 'clave', 'limite', 'tiempo', 'red', 'servidor', 'formato', 'vacio']) {
+  for (const c of ['config', 'clave', 'limite', 'limiteGratis', 'modelos', 'tiempo', 'red', 'servidor', 'formato', 'vacio']) {
     dinamicas.push(`ia.error.${c}`)
   }
   const faltan = dinamicas.filter((k) => !KEYS_ES.has(k) || !KEYS_EN.has(k))

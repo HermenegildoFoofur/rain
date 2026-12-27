@@ -6,8 +6,10 @@ import { almacenActivo, leerDoc, escribirDoc } from './rs.js'
 // persona. Solo se envía la clave al proveedor elegido al pedir un análisis.
 const CLAVE_LOCAL = 'rain:ia'
 const CLAVE_PENDIENTE = 'rain:ia-pendiente'
+const CLAVE_ESPERA = 'rain:ia-espera'
 export const RUTA_IA = 'rain/ia.json'
 export const POLLINATIONS_URL = 'https://text.pollinations.ai/openai'
+export const ESPERA_GRATIS_SEG = 45
 
 const BASE_POR_DEFECTO = 'https://api.openai.com/v1'
 const MODELO_POR_DEFECTO = 'gpt-4o-mini'
@@ -72,6 +74,39 @@ function quitarPendiente() {
   try {
     localStorage.removeItem(CLAVE_PENDIENTE)
   } catch (e) { /* nada */ }
+}
+
+function guardarEspera(seg) {
+  try {
+    localStorage.setItem(CLAVE_ESPERA, String(Date.now() + Math.max(1, Number(seg) || ESPERA_GRATIS_SEG) * 1000))
+  } catch (e) { /* nada */ }
+}
+
+function limpiarEspera() {
+  try {
+    localStorage.removeItem(CLAVE_ESPERA)
+  } catch (e) { /* nada */ }
+}
+
+export function segundosEspera() {
+  try {
+    const hasta = Number(localStorage.getItem(CLAVE_ESPERA) || 0)
+    if (!Number.isFinite(hasta)) return 0
+    return Math.max(0, Math.ceil((hasta - Date.now()) / 1000))
+  } catch (e) {
+    return 0
+  }
+}
+
+async function segundosDeLimite(r) {
+  const h = r.headers.get('retry-after')
+  if (h && /^\d+$/.test(h.trim())) return Math.max(1, parseInt(h.trim(), 10))
+  try {
+    const j = await r.clone().json()
+    const m = String(j?.error?.message || '').match(/Retry after (\d+)\s*s/i)
+    if (m) return Math.max(1, parseInt(m[1], 10))
+  } catch (e) { /* sin cuerpo */ }
+  return ESPERA_GRATIS_SEG
 }
 
 function codigoDeError(e) {
@@ -243,8 +278,49 @@ function urlChat(config) {
 
 export function codigoIA(e) {
   const c = String(e?.message || '')
-  const validos = ['config', 'clave', 'limite', 'tiempo', 'red', 'servidor', 'formato', 'vacio']
+  const validos = ['config', 'clave', 'limite', 'tiempo', 'red', 'servidor', 'formato', 'vacio', 'modelos']
   return validos.includes(c) ? c : 'servidor'
+}
+
+function urlModelos(config) {
+  const base = String(config.baseUrl || '').trim().replace(/\/+$/, '').replace(/\/chat\/completions$/, '')
+  return `${base}/models`
+}
+
+export async function listarModelos(config) {
+  const c = configLimpia(config)
+  if (!c.baseUrl) throw new Error('config')
+  const cabeceras = { Accept: 'application/json' }
+  if (c.clave) cabeceras.Authorization = `Bearer ${c.clave}`
+  const ctrl = new AbortController()
+  const reloj = setTimeout(() => ctrl.abort(), 25000)
+  let r
+  try {
+    r = await fetch(urlModelos(c), { headers: cabeceras, signal: ctrl.signal })
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw new Error('tiempo')
+    throw new Error('red')
+  } finally {
+    clearTimeout(reloj)
+  }
+  if (r.status === 401 || r.status === 403) throw new Error('clave')
+  if (r.status === 402 || r.status === 429) throw new Error('limite')
+  if (r.status === 400 || r.status === 404 || r.status === 422) throw new Error('config')
+  if (!r.ok) throw new Error('servidor')
+  let data
+  try {
+    data = await r.json()
+  } catch (e) {
+    throw new Error('formato')
+  }
+  const bruto = Array.isArray(data?.data) ? data.data : Array.isArray(data?.models) ? data.models : Array.isArray(data) ? data : []
+  const ids = bruto
+    .map((x) => (typeof x === 'string' ? x : x && typeof x.id === 'string' ? x.id : ''))
+    .map((x) => x.trim())
+    .filter(Boolean)
+  const lista = [...new Set(ids)].sort((a, b) => a.localeCompare(b))
+  if (!lista.length) throw new Error('modelos')
+  return lista
 }
 
 export async function analizarSesion(sesion, config, idioma = 'es', contexto = []) {
@@ -252,6 +328,7 @@ export async function analizarSesion(sesion, config, idioma = 'es', contexto = [
   if (c.proveedor === 'openai' && (!c.clave || !c.baseUrl || !c.modelo)) throw new Error('config')
 
   const esGratis = c.proveedor === 'gratis'
+  if (esGratis && segundosEspera() > 0) throw new Error('limite')
   const url = esGratis ? POLLINATIONS_URL : urlChat(c)
   const modelo = esGratis ? 'openai' : c.modelo
   const cabeceras = { 'Content-Type': 'application/json' }
@@ -281,7 +358,11 @@ export async function analizarSesion(sesion, config, idioma = 'es', contexto = [
   }
 
   if (r.status === 401 || r.status === 403) throw new Error('clave')
-  if (r.status === 402 || r.status === 429) throw new Error('limite')
+  if (r.status === 402 || r.status === 429) {
+    const seg = await segundosDeLimite(r)
+    if (esGratis) guardarEspera(seg)
+    throw new Error('limite')
+  }
   if (r.status === 400 || r.status === 404 || r.status === 422) throw new Error('config')
   if (!r.ok) throw new Error('servidor')
   let data
@@ -292,6 +373,7 @@ export async function analizarSesion(sesion, config, idioma = 'es', contexto = [
   }
   const texto = extraerTexto(data).replace(/\*\*/g, '').trim()
   if (!texto) throw new Error('vacio')
+  if (esGratis) limpiarEspera()
   return {
     texto,
     modelo: (data && data.model) || modelo,

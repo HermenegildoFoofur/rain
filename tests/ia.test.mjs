@@ -17,7 +17,7 @@ class Memoria {
 }
 globalThis.localStorage = new Memoria()
 
-const { construirMensajes, analizarSesion, guardarAjustesIA, cargarAjustesIA, ia, iaLista, codigoIA, POLLINATIONS_URL, RUTA_IA, contextoPrevio, configLimpia } = await import('../src/ia.js')
+const { construirMensajes, analizarSesion, guardarAjustesIA, cargarAjustesIA, ia, iaLista, codigoIA, POLLINATIONS_URL, RUTA_IA, contextoPrevio, configLimpia, listarModelos, segundosEspera } = await import('../src/ia.js')
 
 const SESION = {
   v: 1,
@@ -144,6 +144,7 @@ test('analizarSesion traduce códigos HTTP de error y respuestas vacías', async
     [500, 'servidor'],
   ]
   for (const [status, codigo] of pruebas) {
+    localStorage.removeItem('rain:ia-espera')
     globalThis.fetch = async () => new Response('{}', { status })
     await assert.rejects(() => analizarSesion(SESION, { proveedor: 'gratis' }, 'es'), new RegExp(codigo))
     assert.equal(codigoIA(new Error(codigo)), codigo)
@@ -152,6 +153,50 @@ test('analizarSesion traduce códigos HTTP de error y respuestas vacías', async
   await assert.rejects(() => analizarSesion(SESION, { proveedor: 'gratis' }, 'es'), /vacio/)
   globalThis.fetch = async () => { throw new TypeError('fetch failed') }
   await assert.rejects(() => analizarSesion(SESION, { proveedor: 'gratis' }, 'es'), /red/)
+})
+
+test('el límite gratuito guarda la espera y no vuelve a llamar mientras dura', async () => {
+  globalThis.localStorage = new Memoria()
+  let llamadas = 0
+  globalThis.fetch = async () => {
+    llamadas += 1
+    return new Response(
+      JSON.stringify({ status: 402, error: { code: 'FREE_LIMIT', message: 'Free limit reached: 1 reply every 45 seconds per network. Retry after 12s' } }),
+      { status: 402, headers: { 'Content-Type': 'application/json' } },
+    )
+  }
+  await assert.rejects(() => analizarSesion(SESION, { proveedor: 'gratis' }, 'es'), /limite/)
+  assert.equal(llamadas, 1)
+  const espera = segundosEspera()
+  assert.ok(espera >= 1 && espera <= 12, 'espera inesperada: ' + espera)
+  await assert.rejects(() => analizarSesion(SESION, { proveedor: 'gratis' }, 'es'), /limite/)
+  assert.equal(llamadas, 1, 'no debe llamar mientras está en espera')
+  localStorage.removeItem('rain:ia-espera')
+})
+
+test('listarModelos consulta /models con la clave, deduplica y ordena', async () => {
+  let url = ''
+  let cabeceras = null
+  globalThis.fetch = async (u, opciones = {}) => {
+    url = u
+    cabeceras = opciones.headers
+    return new Response(JSON.stringify({ data: [{ id: 'zeta' }, { id: 'alpha' }, { id: 'alpha' }, {}] }), { status: 200 })
+  }
+  const cfg = { proveedor: 'openai', baseUrl: 'https://api.ejemplo.org/v1/', modelo: 'x', clave: 'clave-1' }
+  const lista = await listarModelos(cfg)
+  assert.equal(url, 'https://api.ejemplo.org/v1/models')
+  assert.equal(cabeceras.Authorization, 'Bearer clave-1')
+  assert.deepEqual(lista, ['alpha', 'zeta'])
+
+  await listarModelos({ ...cfg, baseUrl: 'https://api.ejemplo.org/v1/chat/completions' })
+  assert.equal(url, 'https://api.ejemplo.org/v1/models')
+
+  globalThis.fetch = async () => new Response('{}', { status: 401 })
+  await assert.rejects(() => listarModelos(cfg), /clave/)
+  globalThis.fetch = async () => new Response(JSON.stringify({ data: [] }), { status: 200 })
+  await assert.rejects(() => listarModelos(cfg), /modelos/)
+  globalThis.fetch = async () => new Response(JSON.stringify({ models: ['b', 'a'] }), { status: 200 })
+  assert.deepEqual(await listarModelos(cfg), ['a', 'b'])
 })
 
 test('guardarAjustesIA guarda la clave en este dispositivo y en rain/ia.json del remoteStorage', async () => {

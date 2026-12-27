@@ -3,7 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { estado, actualizarSesion } from '../sesiones.js'
-import { ia, cargarAjustesIA, analizarSesion, iaLista, codigoIA, contextoPrevio } from '../ia.js'
+import { ia, cargarAjustesIA, analizarSesion, iaLista, codigoIA, contextoPrevio, segundosEspera } from '../ia.js'
 
 const props = defineProps({
   sesion: { type: Object, required: true },
@@ -14,6 +14,14 @@ const analizando = ref(false)
 const error = ref('')
 const guardadoPendiente = ref(false)
 const disponible = computed(() => iaLista(ia))
+const mensajeError = computed(() => {
+  if (!error.value) return ''
+  if (error.value === 'limite') {
+    const s = segundosEspera()
+    if (s > 0) return t('ia.error.limiteGratis', { n: s })
+  }
+  return t('ia.error.' + error.value)
+})
 
 onMounted(() => {
   cargarAjustesIA()
@@ -91,6 +99,6 @@ async function analizar() {
       <RouterLink to="/ajustes" class="enlace">{{ $t('ia.configurar') }}</RouterLink>
     </p>
     <p v-if="guardadoPendiente" class="mt-2 text-sm text-tenue" role="status">{{ $t('ia.guardadoPendiente') }}</p>
-    <p v-if="error" class="mt-2 text-sm text-peligro" role="alert">{{ $t('ia.error.' + error) }}</p>
+    <p v-if="error" class="mt-2 text-sm text-peligro" role="alert">{{ mensajeError }}</p>
   </div>
 </template>
