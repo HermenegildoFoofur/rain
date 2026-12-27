@@ -1,15 +1,42 @@
 <script setup>
-import { ref, computed, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { IDIOMAS, idioma, cambiarIdioma } from '../i18n.js'
 import { estado, sincronizar, desconectar } from '../sesiones.js'
 import { urlServidor, almacenActivo } from '../rs.js'
+import { ia, cargarAjustesIA, guardarAjustesIA } from '../ia.js'
 import { formatearFecha, formatearDia } from '../fechas.js'
 
 const { t, locale } = useI18n()
 const confirmandoDesconectar = ref(false)
+const mostrarClave = ref(false)
 let timerDesconectar = null
+
+const textoEstadoIA = computed(() => {
+  if (ia.estado === 'remoto') return t('ajustes.iaGuardadoRemoto')
+  if (ia.estado === 'pendiente') return t('ajustes.iaGuardadoPendiente')
+  if (ia.estado === 'local') return t('ajustes.iaGuardadoLocal')
+  return ''
+})
+
+function tocar() {
+  ia.estado = ''
+  ia.codigoError = ''
+}
+
+async function guardarIA() {
+  await guardarAjustesIA({
+    proveedor: ia.proveedor,
+    baseUrl: ia.baseUrl,
+    modelo: ia.modelo,
+    clave: ia.clave,
+  })
+}
+
+onMounted(() => {
+  cargarAjustesIA({ forzar: true })
+})
 
 const enlaceDatos = computed(() => {
   const a = almacenActivo()
@@ -144,6 +171,85 @@ onBeforeUnmount(() => {
           {{ $t('ajustes.rsConectar') }}
         </RouterLink>
       </template>
+    </section>
+
+    <section class="caja">
+      <h2 class="text-lg font-bold">{{ $t('ajustes.iaTitulo') }}</h2>
+      <p class="mt-1 text-sm text-tenue">{{ $t('ajustes.iaTexto') }}</p>
+
+      <div class="mt-4">
+        <label for="ia-proveedor" class="etiqueta">{{ $t('ajustes.iaProveedor') }}</label>
+        <select id="ia-proveedor" v-model="ia.proveedor" class="campo max-w-md" @change="tocar">
+          <option value="gratis">{{ $t('ajustes.iaGratis') }}</option>
+          <option value="openai">{{ $t('ajustes.iaOpenAI') }}</option>
+        </select>
+      </div>
+
+      <p v-if="ia.proveedor === 'gratis'" class="mt-2 text-xs leading-relaxed text-tenue">{{ $t('ajustes.iaGratisAviso') }}</p>
+
+      <div v-else class="pila mt-4">
+        <div>
+          <label for="ia-base" class="etiqueta">{{ $t('ajustes.iaBaseUrl') }}</label>
+          <input
+            id="ia-base"
+            v-model.trim="ia.baseUrl"
+            type="url"
+            class="campo"
+            placeholder="https://api.openai.com/v1"
+            autocomplete="off"
+            spellcheck="false"
+            @input="tocar"
+          />
+        </div>
+        <div>
+          <label for="ia-modelo" class="etiqueta">{{ $t('ajustes.iaModelo') }}</label>
+          <input
+            id="ia-modelo"
+            v-model.trim="ia.modelo"
+            type="text"
+            class="campo"
+            placeholder="gpt-4o-mini"
+            autocomplete="off"
+            spellcheck="false"
+            @input="tocar"
+          />
+        </div>
+        <div>
+          <label for="ia-clave" class="etiqueta">{{ $t('ajustes.iaClave') }}</label>
+          <div class="flex items-center gap-2">
+            <input
+              id="ia-clave"
+              v-model.trim="ia.clave"
+              :type="mostrarClave ? 'text' : 'password'"
+              class="campo min-w-0 flex-1"
+              autocomplete="off"
+              spellcheck="false"
+              @input="tocar"
+            />
+            <button
+              type="button"
+              class="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-borde bg-superficie-2 text-texto"
+              :aria-label="mostrarClave ? $t('ajustes.iaOcultarClave') : $t('ajustes.iaMostrarClave')"
+              :aria-pressed="mostrarClave"
+              @click="mostrarClave = !mostrarClave"
+            >
+              <i class="fa-solid" :class="mostrarClave ? 'fa-eye-slash' : 'fa-eye'" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+        <p class="text-xs leading-relaxed text-tenue">{{ estado.conectado ? $t('ajustes.iaAvisoRemoto') : $t('ajustes.iaAvisoLocal') }}</p>
+      </div>
+
+      <div class="mt-4 flex flex-wrap items-center gap-3">
+        <button type="button" class="boton-suave px-4 py-2" :disabled="ia.guardando" @click="guardarIA">
+          <i v-if="ia.guardando" class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>
+          {{ ia.guardando ? $t('ajustes.iaGuardando') : $t('ajustes.iaGuardar') }}
+        </button>
+        <span v-if="textoEstadoIA" class="text-sm" :class="ia.estado === 'remoto' ? 'text-exito' : 'text-tenue'" role="status">
+          {{ textoEstadoIA }}
+        </span>
+      </div>
+      <p v-if="ia.codigoError" class="mt-2 text-sm text-peligro" role="alert">{{ $t('error.' + ia.codigoError) }}</p>
     </section>
 
     <section class="caja">

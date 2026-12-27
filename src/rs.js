@@ -327,6 +327,36 @@ export async function probarAlmacen(almacen) {
   }
 }
 
+// ------------------------------------------------------------------ documentos sueltos
+function rutaDeDoc(ruta) {
+  return String(ruta || '').replace(/^\/+/, '').replace(/\/{2,}/g, '/')
+}
+
+export async function leerDoc(almacen, ruta) {
+  const r = await pedir(almacen.href + rutaDeDoc(ruta), {
+    headers: cabeceras(almacen, { Accept: 'application/json' }),
+  })
+  if (r.status === 404) return null
+  if (r.status === 401 || r.status === 403) throw new Error('permiso')
+  if (!r.ok) throw new Error('servidor')
+  try {
+    return await r.json()
+  } catch (e) {
+    throw new Error('formato')
+  }
+}
+
+export async function escribirDoc(almacen, ruta, doc) {
+  const r = await pedir(almacen.href + rutaDeDoc(ruta), {
+    method: 'PUT',
+    headers: cabeceras(almacen, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(doc),
+  })
+  if (r.status === 401 || r.status === 403) throw new Error('permiso')
+  if (!r.ok && r.status !== 304) throw new Error('servidor')
+  return true
+}
+
 // Devuelve { id: etag }. Un 404 en la carpeta es un almacén vacío, no un fallo.
 export async function listarRegistros(almacen) {
   const r = await pedir(almacen.href + SUB, {

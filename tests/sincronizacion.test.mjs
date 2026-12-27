@@ -83,7 +83,7 @@ globalThis.fetch = async (url, opciones = {}) => {
   throw new Error(`petición inesperada ${metodo} ${u.href}`)
 }
 
-const { cargar, guardarSesion, borrarSesion, sincronizar, estado, desconectar } = await import('../src/sesiones.js')
+const { cargar, guardarSesion, borrarSesion, sincronizar, estado, desconectar, actualizarSesion } = await import('../src/sesiones.js')
 
 const doc = (id, extra = {}) => ({
   v: 1,
@@ -157,6 +157,11 @@ test('desconectar conserva las sesiones marcadas para subir y no pierde nada', a
   await guardarSesion(doc('s3'))
   await sincronizar()
   assert.equal(estado.sesiones.length, 1)
+  const conConsejo = { ...doc('s3'), consejoIA: { texto: 'Descansa un poco', modelo: 'm', proveedor: 'gratis', fecha: '2026-12-27T13:00:00.000Z' } }
+  const rAct = await actualizarSesion(conConsejo)
+  assert.equal(rAct.destino, 'remoto')
+  assert.equal(remoto.get('s3').body.consejoIA.texto, 'Descansa un poco')
+  assert.equal(estado.sesiones.find((s) => s.id === 's3').consejoIA.texto, 'Descansa un poco')
   await desconectar()
   assert.equal(estado.conectado, false)
   assert.equal(estado.sesiones.length, 1)

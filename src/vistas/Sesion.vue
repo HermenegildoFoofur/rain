@@ -315,6 +315,10 @@ onBeforeUnmount(() => {
       </div>
 
       <p class="mt-3 text-base leading-relaxed">{{ $t('paso.' + pasoActual.id + '.texto') }}</p>
+      <p class="mt-2 flex items-start gap-2 text-sm font-medium text-acento">
+        <i class="fa-solid fa-circle-info mt-0.5 text-xs" aria-hidden="true"></i>
+        <span>{{ $t('paso.' + pasoActual.id + '.ayuda') }}</span>
+      </p>
 
       <div class="mt-4 rounded-xl border border-borde bg-superficie-2 p-4">
         <p class="text-xs font-semibold uppercase tracking-wide text-tenue">{{ $t('sesion.preguntas') }}</p>
@@ -335,15 +339,16 @@ onBeforeUnmount(() => {
       </details>
 
       <div class="mt-4">
-        <label for="texto-paso" class="etiqueta">{{ $t('sesion.textoLabel') }}</label>
+        <label for="texto-paso" class="etiqueta">{{ $t('sesion.anotar.' + pasoActual.id) }}</label>
         <textarea
           id="texto-paso"
           v-model="form.textos[pasoActual.id]"
           rows="5"
           maxlength="2000"
           class="campo min-h-28"
-          :placeholder="$t('sesion.textoPlaceholder')"
+          :placeholder="$t('sesion.placeholder.' + pasoActual.id)"
         ></textarea>
+        <p v-if="pasoActual.id === 'n'" class="mt-2 text-xs leading-relaxed text-tenue">{{ $t('sesion.ejemplosN') }}</p>
       </div>
 
       <div class="mt-5 flex gap-3">

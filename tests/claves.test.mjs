@@ -67,11 +67,17 @@ test('existen las claves dinámicas (áreas, pasos, preguntas, errores)', () => 
     dinamicas.push(`guia.${a}.resumen`)
     for (let n = 1; n <= 3; n++) dinamicas.push(`guia.${a}.tip.${n}`)
   }
-  for (const p of pasos) dinamicas.push(`paso.${p}.nombre`, `paso.${p}.texto`)
+  for (const p of pasos) {
+    dinamicas.push(`paso.${p}.nombre`, `paso.${p}.texto`, `paso.${p}.ayuda`, `sesion.anotar.${p}`, `sesion.placeholder.${p}`)
+  }
+  dinamicas.push('sesion.ejemplosN')
   for (const c of ['red', 'permiso', 'servidor', 'formato', 'estado', 'desconocido', 'descubrimiento', 'cancelado', 'formatoDireccion']) {
     dinamicas.push(`error.${c}`)
   }
   dinamicas.push('guia.alcohol.aviso', 'guia.apego.aviso', 'guia.empezarArea')
+  for (const c of ['config', 'clave', 'limite', 'tiempo', 'red', 'servidor', 'formato', 'vacio']) {
+    dinamicas.push(`ia.error.${c}`)
+  }
   const faltan = dinamicas.filter((k) => !KEYS_ES.has(k) || !KEYS_EN.has(k))
   assert.deepEqual(faltan, [])
 })
