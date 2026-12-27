@@ -17,7 +17,7 @@ class Memoria {
 }
 globalThis.localStorage = new Memoria()
 
-const { construirMensajes, analizarSesion, guardarAjustesIA, cargarAjustesIA, ia, iaLista, codigoIA, POLLINATIONS_URL, RUTA_IA } = await import('../src/ia.js')
+const { construirMensajes, analizarSesion, guardarAjustesIA, cargarAjustesIA, ia, iaLista, codigoIA, POLLINATIONS_URL, RUTA_IA, contextoPrevio, configLimpia } = await import('../src/ia.js')
 
 const SESION = {
   v: 1,
@@ -49,6 +49,58 @@ test('construirMensajes incluye el área, las intensidades y los cuatro pasos en
   for (const trozo of ['Food', 'Intensity before: 8/10', 'Recognize', 'Next step']) {
     assert.match(en[1].content, new RegExp(trozo))
   }
+})
+
+test('contextoPrevio ordena por fecha, salta sesiones sin consejo y limita a 5', () => {
+  const sesiones = [
+    { id: 'a', adiccion: 'tabaco', inicio: '2026-12-20', consejoIA: { texto: 'Viejo', fecha: '2026-12-20T10:00:00Z' } },
+    { id: 'b', adiccion: 'comida', inicio: '2026-12-26' },
+    { id: 'c', adiccion: 'comida', inicio: '2026-12-26', consejoIA: { texto: 'Reciente', fecha: '2026-12-26T12:00:00Z' } },
+    { id: 'd', adiccion: 'alcohol', inicio: '2026-12-25', consejoIA: { texto: 'Medio', fecha: '2026-12-25T12:00:00Z' } },
+    { id: 'e', adiccion: 'comida', inicio: '2026-12-24', consejoIA: { texto: 'x'.repeat(900), fecha: '2026-12-24T12:00:00Z' } },
+    { id: 'f', adiccion: 'comida', inicio: '2026-12-23', consejoIA: { texto: 'otro', fecha: '2026-12-23T12:00:00Z' } },
+    { id: 'g', adiccion: 'apego', inicio: '2026-12-22', consejoIA: { texto: 'último', fecha: '2026-12-22T12:00:00Z' } },
+  ]
+  const ctx = contextoPrevio(sesiones)
+  assert.equal(ctx.length, 5)
+  assert.equal(ctx[0].texto, 'Reciente')
+  assert.equal(ctx[0].adiccion, 'comida')
+  assert.equal(ctx[1].texto, 'Medio')
+  assert.equal(ctx[2].texto.length, 700)
+  assert.ok(ctx.every((x) => x.texto !== 'Viejo'))
+  assert.deepEqual(contextoPrevio(null), [])
+})
+
+test('construirMensajes añade los análisis previos como contexto en ambos idiomas', () => {
+  const ctx = [{ texto: 'Ayer te ayudó descansar', fecha: '2026-12-26', adiccion: 'comida' }]
+  const es = construirMensajes(SESION, 'es', ctx)
+  assert.match(es[0].content, /análisis previos/)
+  assert.match(es[1].content, /Análisis previos guardados/)
+  assert.match(es[1].content, /Ayer te ayudó descansar/)
+  assert.match(es[1].content, /\(Comida\)/)
+  const en = construirMensajes(SESION, 'en', ctx)
+  assert.match(en[0].content, /previous analyses/)
+  assert.match(en[1].content, /Previously saved analyses/)
+  assert.match(en[1].content, /\(Food\)/)
+})
+
+test('configLimpia conserva el contexto y analizarSesion lo respeta', async () => {
+  assert.equal(configLimpia({}).contexto, true)
+  assert.equal(configLimpia({ contexto: false }).contexto, false)
+  assert.equal(configLimpia({ contexto: true }).contexto, true)
+
+  let body = null
+  globalThis.fetch = async (url, opciones) => {
+    body = JSON.parse(opciones.body)
+    return new Response(JSON.stringify({ choices: [{ message: { content: 'Consejo con contexto' } }] }), { status: 200 })
+  }
+  const ctx = [{ texto: 'Descansar te ayudó ayer', fecha: '2026-12-26', adiccion: 'comida' }]
+  const conCtx = await analizarSesion(SESION, { proveedor: 'gratis', contexto: true }, 'es', ctx)
+  assert.equal(conCtx.contextoUsado, 1)
+  assert.match(body.messages[1].content, /Descansar te ayudó ayer/)
+  const sinCtx = await analizarSesion(SESION, { proveedor: 'gratis', contexto: false }, 'es', ctx)
+  assert.equal(sinCtx.contextoUsado, 0)
+  assert.doesNotMatch(body.messages[1].content, /Descansar te ayudó ayer/)
 })
 
 test('analizarSesion con el proveedor gratuito llama a Pollinations sin clave y limpia el texto', async () => {
@@ -118,13 +170,15 @@ test('guardarAjustesIA guarda la clave en este dispositivo y en rain/ia.json del
     }
     throw new Error('petición inesperada ' + url)
   }
-  const res = await guardarAjustesIA({ proveedor: 'openai', baseUrl: 'https://api.ejemplo.org/v1', modelo: 'modelo-x', clave: 'sk-secreta' })
+  const res = await guardarAjustesIA({ proveedor: 'openai', baseUrl: 'https://api.ejemplo.org/v1', modelo: 'modelo-x', clave: 'sk-secreta', contexto: false })
   assert.equal(res.destino, 'remoto')
   assert.equal(urlPut, HREF + RUTA_IA)
   assert.equal(cuerpoPut.clave, 'sk-secreta')
   assert.equal(cuerpoPut.proveedor, 'openai')
+  assert.equal(cuerpoPut.contexto, false)
   const local = JSON.parse(localStorage.getItem('rain:ia'))
   assert.equal(local.clave, 'sk-secreta')
+  assert.equal(local.contexto, false)
   assert.equal(ia.estado, 'remoto')
   assert.equal(localStorage.getItem('rain:ia-pendiente'), null)
 })

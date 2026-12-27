@@ -12,10 +12,11 @@ PWA de calma y autocuidado para acompañar los impulsos de **comida, tabaco, alc
 
 - **Sesión guiada RAIN** en cuatro pasos, con preguntas distintas para cada impulso (comida, tabaco, alcohol, marihuana y apego). Cada paso tiene su propia pista y un campo de notas adaptado: **Investigar** es para entender qué hay debajo y **Nutrir** para elegir una acción concreta.
 - **Intensidad antes y después** de cada sesión para ver si el impulso baja.
+- **Cada sesión tiene su propia URL** (`/sesion/<id>`): las sesiones recientes del inicio son pinchables y se pueden compartir con un enlace.
 - **Borrador automático**: si cierras la app a medias, al volver puedes continuar.
 - **Pausa de respiración** de 60 segundos (4 s inhalar, 2 s mantener, 6 s exhalar), también disponible dentro del paso «Permitir».
 - **Historial** con filtro por área, detalle de cada paso y borrado en dos pasos.
-- **Análisis opcional con IA** desde el detalle de una sesión: un consejo breve que se guarda en la propia sesión. En Ajustes puedes usar la opción gratuita sin clave (Pollinations) o configurar una API compatible con OpenAI con tu URL, modelo y clave.
+- **Análisis opcional con IA** desde el detalle de una sesión (también enlazado desde el inicio): un consejo breve que se guarda en la propia sesión y en tu remoteStorage. En Ajustes puedes usar la opción gratuita sin clave (Pollinations) o configurar una API compatible con OpenAI con tu URL, modelo y clave, y decidir si quieres darle como contexto hasta 5 análisis anteriores.
 - **Guía RAIN** con los cuatro pasos, una ficha por impulso y notas de cuidado (incluida una advertencia sobre la abstinencia de alcohol y recursos de ayuda).
 - **Ajustes**: idioma, conexión a remoteStorage, sincronización, recarga completa del almacén, análisis con IA y descarga de una copia local en JSON.
 
@@ -40,12 +41,14 @@ rain/ia.json
   "plan": "Beber un vaso de agua",
   "duracionSeg": 180,
   "creado": "2026-12-27T10:03:00.000Z",
-  "consejoIA": { "texto": "…", "modelo": "…", "proveedor": "gratis", "fecha": "2026-12-27T10:10:00.000Z" }
+  "consejoIA": { "texto": "…", "modelo": "…", "proveedor": "gratis", "fecha": "2026-12-27T10:10:00.000Z", "contextoUsado": 2 }
 }
 ```
 
-- El análisis con IA es **opcional y se pide sesión a sesión** desde el historial. Con la opción gratuita, el texto de la sesión se envía a Pollinations.AI; con una API compatible con OpenAI, se envía al proveedor configurado. El consejo recibido se guarda dentro de la propia sesión (`consejoIA`) y también en tu remoteStorage.
-- Los ajustes de IA (proveedor, URL, modelo y clave) se guardan en `rain/ia.json` de tu remoteStorage y en una caché local del dispositivo. La clave solo se envía al proveedor elegido al pedir un análisis; si no hay remoteStorage conectado, queda solo en este dispositivo y se sube al conectar.
+- El análisis con IA es **opcional y se pide sesión a sesión** desde el historial o desde la URL de la sesión. Con la opción gratuita, el texto de la sesión se envía a Pollinations.AI; con una API compatible con OpenAI, se envía al proveedor configurado. El consejo recibido se guarda dentro de la propia sesión (`consejoIA`) y también en tu remoteStorage.
+- Si la opción de contexto está activa, el análisis incluye hasta 5 consejos guardados anteriores (recortados) para que la IA no repita ideas; `contextoUsado` indica cuántos se incluyeron. Se puede desactivar en Ajustes.
+- Los ajustes de IA (proveedor, URL, modelo, clave y contexto) se guardan en `rain/ia.json` de tu remoteStorage y en una caché local del dispositivo. La clave solo se envía al proveedor elegido al pedir un análisis; si no hay remoteStorage conectado, queda solo en este dispositivo y se sube al conectar.
+- Las URLs `/sesion/<id>` abren la sesión desde el almacén local o, si hay remoteStorage conectado, tras sincronizar. Compartir el enlace sirve para dispositivos con acceso a ese mismo remoteStorage; el enlace no expone datos por sí solo.
 
 - La conexión usa **WebFinger** (`usuario@servidor` → `rel: remotestorage`) y **OAuth con `response_type=code` + PKCE S256**; nunca el flujo implícito. El token y la lista de cuentas viven en `localStorage`; la copia local y la cola de subida, en IndexedDB.
 - Al leer se lista la carpeta y solo se descargan los documentos cuyo **ETag** ha cambiado. Los guardados que responden `304 Not Modified` cuentan como éxito.
@@ -86,11 +89,11 @@ src/App.vue             cabecera, menú, tema, i18n y avisos de conexión
 src/rs.js               descubrimiento, PKCE, cuentas y operaciones remoteStorage
 src/almacenLocal.js     IndexedDB (con reserva en localStorage/memoria)
 src/sesiones.js         estado, sincronización, cola de subida y borrados
-src/ia.js               ajustes de IA, proveedores, prompt y llamada al análisis
+src/ia.js               ajustes de IA, proveedores, prompt, contexto y llamada al análisis
 src/adicciones.js       áreas y pasos
 src/idiomas/            textos es/en
-src/vistas/             Inicio, Sesión, Pausa, Historial, Guía, Ajustes, Conectar, Acerca
-src/componentes/        PausaRespiracion
+src/vistas/             Inicio, Sesión, Pausa, Historial, SesionDetalle, Guía, Ajustes, Conectar, Acerca
+src/componentes/        PausaRespiracion, AnalisisIA
 public/                 manifiesto, service worker, iconos y capturas de atajos
 tests/                  node --test (sin navegador)
 ```

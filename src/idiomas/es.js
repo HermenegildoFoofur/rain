@@ -33,6 +33,7 @@ export default {
     'inicio.areasTitulo': '¿Qué quieres mirar?',
     'inicio.recientes': 'Tus últimas sesiones',
     'inicio.verTodas': 'Ver todas',
+    'inicio.abrirSesion': 'Abrir sesión',
     'inicio.sinSesiones': 'Cuando hagas tu primera sesión RAIN, aparecerá aquí.',
     'inicio.localTitulo': 'Guarda tus sesiones en tu nube',
     'inicio.localTexto': 'Ahora mismo se guardan solo en este dispositivo. Conecta tu remoteStorage para tenerlas también en tus otros dispositivos.',
@@ -298,6 +299,8 @@ export default {
     'ajustes.iaGuardadoRemoto': 'Guardado en tu remoteStorage.',
     'ajustes.iaGuardadoLocal': 'Guardado en este dispositivo.',
     'ajustes.iaGuardadoPendiente': 'Guardado en este dispositivo; se subirá a tu remoteStorage al sincronizar.',
+    'ajustes.iaContexto': 'Usar mis análisis anteriores como contexto',
+    'ajustes.iaContextoAyuda': 'Se incluyen hasta 5 consejos de IA ya guardados para que no repita ideas y pueda darte un consejo mejor. Solo se envían si pides un análisis.',
 
     // ------------------------------------------------------------- IA
     'ia.analizar': 'Analizar con IA',
@@ -305,6 +308,10 @@ export default {
     'ia.analizando': 'Analizando…',
     'ia.tituloConsejo': 'Consejo de la IA',
     'ia.avisoConsejo': 'Generado por IA. No sustituye la atención médica o psicológica.',
+    'ia.avisoGuardado': 'Al terminar, el consejo se guarda en esta sesión y en tu remoteStorage.',
+    'ia.guardadoPendiente': 'Guardado en este dispositivo; se subirá a tu remoteStorage al sincronizar.',
+    'ia.contextoUno': 'Con 1 análisis previo como contexto',
+    'ia.contextoVarios': 'Con {n} análisis previos como contexto',
     'ia.configurar': 'Configurar IA',
     'ia.error.config': 'Revisa la URL, el modelo y la clave en Ajustes.',
     'ia.error.clave': 'La clave no es válida o no tiene permiso.',
@@ -314,6 +321,19 @@ export default {
     'ia.error.servidor': 'La IA ha respondido con un error.',
     'ia.error.formato': 'No se ha podido leer la respuesta de la IA.',
     'ia.error.vacio': 'La IA no ha devuelto ningún consejo.',
+
+    // --------------------------------------------------------- detalle
+    'detalle.titulo': 'Sesión',
+    'detalle.volver': 'Volver al inicio',
+    'detalle.irHistorial': 'Ver historial',
+    'detalle.compartir': 'Compartir enlace',
+    'detalle.enlaceCopiado': 'Enlace copiado al portapapeles.',
+    'detalle.enlaceListo': 'Enlace listo para compartir.',
+    'detalle.errorCompartir': 'No se ha podido copiar el enlace. Cópialo desde el texto de abajo.',
+    'detalle.enlaceAyuda': 'El enlace abre esta sesión en este dispositivo o en otro con acceso a tu remoteStorage.',
+    'detalle.noEncontrada': 'No se encuentra esta sesión en este dispositivo. Si el enlace es de otro dispositivo, necesita acceso al remoteStorage donde está guardada.',
+    'detalle.cargando': 'Cargando sesión…',
+    'detalle.anotaciones': 'Anotaciones',
 
     // --------------------------------------------------------- acerca
     'acerca.titulo': 'Acerca de RAIN',

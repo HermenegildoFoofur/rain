@@ -1,28 +1,19 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onBeforeUnmount } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ADICCIONES, PASOS, areaPorId } from '../adicciones.js'
-import { estado, borrarSesion, sincronizar, cargar, actualizarSesion } from '../sesiones.js'
-import { ia, cargarAjustesIA, analizarSesion, iaLista, codigoIA } from '../ia.js'
+import { estado, borrarSesion, sincronizar, cargar } from '../sesiones.js'
 import { formatearFecha } from '../fechas.js'
+import AnalisisIA from '../componentes/AnalisisIA.vue'
 
 const { t, locale } = useI18n()
 const filtro = ref('todas')
 const abiertos = ref([])
 const confirmando = ref('')
 const aviso = ref('')
-const analizandoId = ref('')
-const errorIA = ref('')
-const errorIAId = ref('')
 let timerConfirmar = null
 let timerAviso = null
-
-const iaDisponible = computed(() => iaLista(ia))
-
-onMounted(() => {
-  cargarAjustesIA({ forzar: true })
-})
 
 const filtradas = computed(() => {
   if (filtro.value === 'todas') return estado.sesiones
@@ -84,37 +75,6 @@ async function borrar(s) {
 async function reintentar() {
   if (estado.conectado) await sincronizar()
   else await cargar({ inicial: true })
-}
-
-async function analizar(s) {
-  if (analizandoId.value) return
-  errorIA.value = ''
-  errorIAId.value = ''
-  await cargarAjustesIA()
-  if (!iaLista(ia)) {
-    errorIA.value = 'config'
-    errorIAId.value = s.id
-    return
-  }
-  analizandoId.value = s.id
-  try {
-    const res = await analizarSesion(s, ia, locale.value)
-    const actualizada = {
-      ...s,
-      consejoIA: {
-        texto: res.texto,
-        modelo: res.modelo || '',
-        proveedor: res.proveedor,
-        fecha: new Date().toISOString(),
-      },
-    }
-    await actualizarSesion(actualizada)
-  } catch (e) {
-    errorIA.value = codigoIA(e)
-    errorIAId.value = s.id
-  } finally {
-    analizandoId.value = ''
-  }
 }
 
 onBeforeUnmount(() => {
@@ -238,44 +198,7 @@ onBeforeUnmount(() => {
           </template>
           <p v-else class="text-sm text-tenue">{{ $t('historial.sinTexto') }}</p>
 
-          <div class="mt-4 border-t border-borde/70 pt-4">
-            <div v-if="s.consejoIA && s.consejoIA.texto" class="rounded-xl border border-borde bg-superficie-2 p-4">
-              <h3 class="flex items-center gap-2 text-sm font-semibold">
-                <i class="fa-solid fa-wand-magic-sparkles text-acento" aria-hidden="true"></i>
-                {{ $t('ia.tituloConsejo') }}
-              </h3>
-              <p class="mt-2 whitespace-pre-line text-sm leading-relaxed">{{ s.consejoIA.texto }}</p>
-              <p class="mt-2 text-xs text-tenue">{{ $t('ia.avisoConsejo') }}</p>
-            </div>
-
-            <div v-if="iaDisponible" class="mt-3">
-              <button
-                type="button"
-                class="boton-suave px-3 py-1.5 text-xs"
-                :disabled="analizandoId === s.id"
-                @click="analizar(s)"
-              >
-                <i
-                  class="fa-solid"
-                  :class="analizandoId === s.id ? 'fa-circle-notch fa-spin' : 'fa-wand-magic-sparkles'"
-                  aria-hidden="true"
-                ></i>
-                {{
-                  analizandoId === s.id
-                    ? $t('ia.analizando')
-                    : s.consejoIA
-                      ? $t('ia.analizarOtraVez')
-                      : $t('ia.analizar')
-                }}
-              </button>
-            </div>
-            <p v-else class="mt-3 text-sm">
-              <RouterLink to="/ajustes" class="enlace">{{ $t('ia.configurar') }}</RouterLink>
-            </p>
-            <p v-if="errorIA && errorIAId === s.id" class="mt-2 text-sm text-peligro" role="alert">
-              {{ $t('ia.error.' + errorIA) }}
-            </p>
-          </div>
+          <AnalisisIA :sesion="s" class="mt-4" />
         </div>
       </li>
     </ul>

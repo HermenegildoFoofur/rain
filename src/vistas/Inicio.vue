@@ -84,21 +84,29 @@ function nombreArea(id) {
       </p>
 
       <ul v-else class="pila">
-        <li
-          v-for="s in recientes"
-          :key="s.id"
-          class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-borde bg-superficie px-4 py-3"
-        >
-          <span class="icono-area inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-sm">
-            <i :class="areaPorId(s.adiccion)?.icono || 'fa-solid fa-circle'" aria-hidden="true"></i>
-          </span>
-          <span class="min-w-0 flex-1">
-            <span class="block text-sm font-semibold">{{ nombreArea(s.adiccion) }}</span>
-            <span class="block text-xs text-tenue">{{ fecha(s.inicio) }}</span>
-          </span>
-          <span class="font-mono text-sm text-tenue">
-            {{ s.intensidadAntes }} <i class="fa-solid fa-arrow-right mx-1 text-[0.65rem]" aria-hidden="true"></i> {{ s.intensidadDespues }}
-          </span>
+        <li v-for="s in recientes" :key="s.id">
+          <RouterLink
+            :to="'/sesion/' + s.id"
+            class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-borde bg-superficie px-4 py-3 transition hover:border-acento"
+          >
+            <span class="icono-area inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-sm">
+              <i :class="areaPorId(s.adiccion)?.icono || 'fa-solid fa-circle'" aria-hidden="true"></i>
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-semibold">{{ nombreArea(s.adiccion) }}</span>
+              <span class="block text-xs text-tenue">{{ fecha(s.inicio) }}</span>
+            </span>
+            <span class="text-right text-xs leading-snug text-tenue">
+              <span class="block">
+                {{ $t('historial.antes') }} <span class="font-mono font-semibold text-texto">{{ s.intensidadAntes }}</span>
+              </span>
+              <span class="block">
+                {{ $t('historial.despues') }} <span class="font-mono font-semibold text-texto">{{ s.intensidadDespues }}</span>
+              </span>
+            </span>
+            <i class="fa-solid fa-chevron-right text-xs text-tenue" aria-hidden="true"></i>
+            <span class="sr-only">{{ $t('inicio.abrirSesion') }}</span>
+          </RouterLink>
         </li>
       </ul>
     </section>

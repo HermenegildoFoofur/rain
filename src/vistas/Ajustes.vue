@@ -31,6 +31,7 @@ async function guardarIA() {
     baseUrl: ia.baseUrl,
     modelo: ia.modelo,
     clave: ia.clave,
+    contexto: ia.contexto,
   })
 }
 
@@ -187,7 +188,21 @@ onBeforeUnmount(() => {
 
       <p v-if="ia.proveedor === 'gratis'" class="mt-2 text-xs leading-relaxed text-tenue">{{ $t('ajustes.iaGratisAviso') }}</p>
 
-      <div v-else class="pila mt-4">
+      <label class="mt-4 flex cursor-pointer items-start gap-3">
+        <input
+          id="ia-contexto"
+          v-model="ia.contexto"
+          type="checkbox"
+          class="mt-1 size-4 shrink-0 accent-acento"
+          @change="tocar"
+        />
+        <span>
+          <span class="block text-sm font-medium">{{ $t('ajustes.iaContexto') }}</span>
+          <span class="mt-0.5 block text-xs leading-relaxed text-tenue">{{ $t('ajustes.iaContextoAyuda') }}</span>
+        </span>
+      </label>
+
+      <div v-if="ia.proveedor === 'openai'" class="pila mt-4">
         <div>
           <label for="ia-base" class="etiqueta">{{ $t('ajustes.iaBaseUrl') }}</label>
           <input

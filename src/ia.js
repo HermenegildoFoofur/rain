@@ -17,6 +17,7 @@ export const ia = reactive({
   baseUrl: BASE_POR_DEFECTO,
   modelo: MODELO_POR_DEFECTO,
   clave: '',
+  contexto: true,
   cargada: false,
   guardando: false,
   estado: '', // '' | 'remoto' | 'local' | 'pendiente'
@@ -28,7 +29,8 @@ export function configLimpia(c = {}) {
   const baseUrl = c && typeof c.baseUrl === 'string' && c.baseUrl.trim() ? c.baseUrl.trim() : BASE_POR_DEFECTO
   const modelo = c && typeof c.modelo === 'string' && c.modelo.trim() ? c.modelo.trim() : MODELO_POR_DEFECTO
   const clave = c && typeof c.clave === 'string' ? c.clave.trim() : ''
-  return { v: 1, proveedor, baseUrl, modelo, clave }
+  const contexto = !(c && c.contexto === false)
+  return { v: 1, proveedor, baseUrl, modelo, clave, contexto }
 }
 
 export function configActual() {
@@ -152,7 +154,22 @@ const NOMBRES_AREA = {
   apego: ['Apego', 'Attachment'],
 }
 
-export function construirMensajes(sesion, idioma = 'es') {
+// Últimos consejos guardados para dárselos a la IA como contexto. Se recortan
+// para no mandar prompts enormes y se ordenan del más reciente al más antiguo.
+export function contextoPrevio(sesiones, max = 5) {
+  return (Array.isArray(sesiones) ? sesiones : [])
+    .filter((s) => s && s.consejoIA && typeof s.consejoIA.texto === 'string' && s.consejoIA.texto.trim())
+    .slice()
+    .sort((a, b) => String(b.consejoIA.fecha || b.inicio || '').localeCompare(String(a.consejoIA.fecha || a.inicio || '')))
+    .slice(0, max)
+    .map((s) => ({
+      texto: String(s.consejoIA.texto).trim().slice(0, 700),
+      fecha: String(s.consejoIA.fecha || s.inicio || '').slice(0, 10),
+      adiccion: String(s.adiccion || ''),
+    }))
+}
+
+export function construirMensajes(sesion, idioma = 'es', contexto = []) {
   const es = idioma !== 'en'
   const area = NOMBRES_AREA[sesion?.adiccion] ? NOMBRES_AREA[sesion.adiccion][es ? 0 : 1] : String(sesion?.adiccion || '')
   const pasos = [
@@ -175,12 +192,30 @@ export function construirMensajes(sesion, idioma = 'es') {
     lineas.push(es ? `\nPróximo paso:\n${String(sesion.plan).trim()}` : `\nNext step:\n${String(sesion.plan).trim()}`)
   }
 
+  let bloqueContexto = ''
+  if (Array.isArray(contexto) && contexto.length) {
+    const previos = contexto
+      .slice(0, 5)
+      .filter((c) => c && String(c.texto || '').trim())
+      .map((c) => {
+        const nombreArea = NOMBRES_AREA[c.adiccion] ? NOMBRES_AREA[c.adiccion][es ? 0 : 1] : String(c.adiccion || '')
+        const fecha = c.fecha ? `${c.fecha}: ` : ''
+        const etiqueta = nombreArea ? `(${nombreArea}) ` : ''
+        return `- ${fecha}${etiqueta}${String(c.texto).replace(/\s+/g, ' ').trim().slice(0, 700)}`
+      })
+    if (previos.length) {
+      bloqueContexto = es
+        ? `\n\nAnálisis previos guardados (úsalos como contexto si ayudan, sin repetirlos literalmente):\n${previos.join('\n')}`
+        : `\n\nPreviously saved analyses (use them as context if helpful, without repeating them word for word):\n${previos.join('\n')}`
+    }
+  }
+
   const sistema = es
-    ? 'Eres un acompañante sereno y práctico especializado en la técnica RAIN (Reconocer, Permitir, Investigar, Nutrir). Analizas las notas de una persona sobre un impulso o hábito (comida, tabaco, alcohol, marihuana o apego). Responde en español, en segunda persona, con tono cálido y sin juzgar. Da un consejo breve (máximo 160 palabras): 2 o 3 observaciones útiles y 1 pregunta pequeña para seguir. No diagnostiques, no recetes medicación ni sustituyas a un profesional. Si detectas riesgo de autolesión, abstinencia peligrosa o violencia, invita con claridad a buscar ayuda profesional o de emergencia. Usa texto plano con guiones, sin markdown.'
-    : 'You are a calm, practical companion specialised in the RAIN technique (Recognize, Allow, Investigate, Nurture). You analyse a person’s notes about an urge or habit (food, tobacco, alcohol, marijuana or attachment). Reply in English, in the second person, with a warm and non-judgemental tone. Give brief advice (maximum 160 words): 2 or 3 useful observations and 1 small question to continue. Do not diagnose, prescribe medication or replace a professional. If you detect risk of self-harm, dangerous withdrawal or violence, clearly invite the person to seek professional or emergency help. Use plain text with dashes, no markdown.'
+    ? 'Eres un acompañante sereno y práctico especializado en la técnica RAIN (Reconocer, Permitir, Investigar, Nutrir). Analizas las notas de una persona sobre un impulso o hábito (comida, tabaco, alcohol, marihuana o apego). Si se incluyen análisis previos, úsalos solo como contexto para no repetir consejos y responder mejor a la sesión actual; céntrate en la sesión actual. Responde en español, en segunda persona, con tono cálido y sin juzgar. Da un consejo breve (máximo 160 palabras): 2 o 3 observaciones útiles y 1 pregunta pequeña para seguir. No diagnostiques, no recetes medicación ni sustituyas a un profesional. Si detectas riesgo de autolesión, abstinencia peligrosa o violencia, invita con claridad a buscar ayuda profesional o de emergencia. Usa texto plano con guiones, sin markdown. No menciones literalmente los análisis previos ni digas que te los han pasado.'
+    : 'You are a calm, practical companion specialised in the RAIN technique (Recognize, Allow, Investigate, Nurture). You analyse a person’s notes about an urge or habit (food, tobacco, alcohol, marijuana or attachment). If previous analyses are included, use them only as context to avoid repeating advice and to respond better to the current session; focus on the current session. Reply in English, in the second person, with a warm and non-judgemental tone. Give brief advice (maximum 160 words): 2 or 3 useful observations and 1 small question to continue. Do not diagnose, prescribe medication or replace a professional. If you detect risk of self-harm, dangerous withdrawal or violence, clearly invite the person to seek professional or emergency help. Use plain text with dashes, no markdown. Do not mention the previous analyses literally or say that they were sent to you.'
   const usuario = es
-    ? `Analiza esta sesión RAIN y dame un consejo práctico:\n\n${lineas.join('\n')}`
-    : `Analyse this RAIN session and give me practical advice:\n\n${lineas.join('\n')}`
+    ? `Analiza esta sesión RAIN y dame un consejo práctico:\n\n${lineas.join('\n')}${bloqueContexto}`
+    : `Analyse this RAIN session and give me practical advice:\n\n${lineas.join('\n')}${bloqueContexto}`
   return [
     { role: 'system', content: sistema },
     { role: 'user', content: usuario },
@@ -212,7 +247,7 @@ export function codigoIA(e) {
   return validos.includes(c) ? c : 'servidor'
 }
 
-export async function analizarSesion(sesion, config, idioma = 'es') {
+export async function analizarSesion(sesion, config, idioma = 'es', contexto = []) {
   const c = configLimpia(config)
   if (c.proveedor === 'openai' && (!c.clave || !c.baseUrl || !c.modelo)) throw new Error('config')
 
@@ -221,6 +256,7 @@ export async function analizarSesion(sesion, config, idioma = 'es') {
   const modelo = esGratis ? 'openai' : c.modelo
   const cabeceras = { 'Content-Type': 'application/json' }
   if (!esGratis) cabeceras.Authorization = `Bearer ${c.clave}`
+  const previos = c.contexto && Array.isArray(contexto) ? contexto.slice(0, 5).filter((x) => x && String(x.texto || '').trim()) : []
 
   const ctrl = new AbortController()
   const reloj = setTimeout(() => ctrl.abort(), 60000)
@@ -231,7 +267,7 @@ export async function analizarSesion(sesion, config, idioma = 'es') {
       headers: cabeceras,
       body: JSON.stringify({
         model: modelo,
-        messages: construirMensajes(sesion, idioma),
+        messages: construirMensajes(sesion, idioma, previos),
         temperature: 0.7,
         max_tokens: 500,
       }),
@@ -256,5 +292,10 @@ export async function analizarSesion(sesion, config, idioma = 'es') {
   }
   const texto = extraerTexto(data).replace(/\*\*/g, '').trim()
   if (!texto) throw new Error('vacio')
-  return { texto, modelo: (data && data.model) || modelo, proveedor: c.proveedor }
+  return {
+    texto,
+    modelo: (data && data.model) || modelo,
+    proveedor: c.proveedor,
+    contextoUsado: previos.length,
+  }
 }
